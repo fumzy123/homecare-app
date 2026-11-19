@@ -3,7 +3,6 @@ from app.models import Base
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 from uuid import uuid4
-import asyncio
 
 import pytest
 import stripe
@@ -171,7 +170,7 @@ def test_delayed_job_uses_pre_late_edit_count_even_when_period_was_missing(db, m
     cutoff = BillingCutoffService(db)
     service.cutoff_service = MagicMock()
     service.cutoff_service.seal_due.side_effect = lambda oid: cutoff.seal_due(oid, now=deadline + timedelta(hours=2))
-    asyncio.run(service.cancel_shift(sid, ShiftCancelSchema()))
+    service.cancel_shift(sid, ShiftCancelSchema())
     # No period existed when the late cancellation was accepted.
     assert db.query(BillingPeriod).count() == 0
     assert db.query(BillingUsageCutoff).one().clients[0]["client_id"] == str(client)

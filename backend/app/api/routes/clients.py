@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import List
@@ -31,11 +32,11 @@ def get_progress_note_service(
 # 1. Create a client
 # ─────────────────────────────────────────
 @router.post("", response_model=ClientResponse)
-async def create_client(
+def create_client(
     payload: ClientCreateSchema,
     client_service: ClientService = Depends(get_client_service),
 ):
-    return await client_service.create_client(payload)
+    return client_service.create_client(payload)
 
 
 # ─────────────────────────────────────────
@@ -43,34 +44,34 @@ async def create_client(
 # Optional filter: ?status=active
 # ─────────────────────────────────────────
 @router.get("", response_model=List[ClientResponse])
-async def get_all_clients(
+def get_all_clients(
     status: ClientStatus | None = Query(default=None, description="Filter by status"),
     client_service: ClientService = Depends(get_client_service),
 ):
-    return await client_service.get_all_clients(status)
+    return client_service.get_all_clients(status)
 
 
 # ─────────────────────────────────────────
 # 3. Get a single client profile
 # ─────────────────────────────────────────
 @router.get("/{client_id}", response_model=ClientResponse)
-async def get_client(
-    client_id: str,
+def get_client(
+    client_id: UUID,
     client_service: ClientService = Depends(get_client_service),
 ):
-    return await client_service.get_client(client_id)
+    return client_service.get_client(client_id)
 
 
 # ─────────────────────────────────────────
 # 4. Update a client (partial)
 # ─────────────────────────────────────────
 @router.patch("/{client_id}", response_model=ClientResponse)
-async def update_client(
-    client_id: str,
+def update_client(
+    client_id: UUID,
     payload: ClientUpdateSchema,
     client_service: ClientService = Depends(get_client_service),
 ):
-    return await client_service.update_client(client_id, payload)
+    return client_service.update_client(client_id, payload)
 
 
 # ─────────────────────────────────────────
@@ -78,11 +79,11 @@ async def update_client(
 # Sets deleted_at — record preserved in DB
 # ─────────────────────────────────────────
 @router.delete("/{client_id}")
-async def delete_client(
-    client_id: str,
+def delete_client(
+    client_id: UUID,
     client_service: ClientService = Depends(get_client_service),
 ):
-    return await client_service.delete_client(client_id)
+    return client_service.delete_client(client_id)
 
 
 # ─────────────────────────────────────────
@@ -91,10 +92,10 @@ async def delete_client(
 # so callers get worker identity in one shot
 # ─────────────────────────────────────────
 @router.get("/{client_id}/notes", response_model=List[ClientNoteItemResponse])
-async def get_client_notes(
-    client_id: str,
+def get_client_notes(
+    client_id: UUID,
     from_date: date = Query(default=None),
     to_date: date = Query(default=None),
     note_service: ProgressNoteService = Depends(get_progress_note_service),
 ):
-    return await note_service.get_client_notes(client_id, from_date, to_date)
+    return note_service.get_client_notes(client_id, from_date, to_date)

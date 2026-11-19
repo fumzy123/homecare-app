@@ -1,3 +1,4 @@
+from uuid import UUID
 from datetime import date
 from sqlalchemy.orm import Session
 from supabase_auth.types import User as SupabaseUser
@@ -19,7 +20,7 @@ class ProgressNoteService:
         self.shift_repo = ShiftRepository(db)
         self.org_id = OrgService.get_user_org_id(current_user, db)
 
-    async def append_entry(self, shift_id, payload):
+    def append_entry(self, shift_id, payload):
         """Append under the shared shift lock; stale writers never overwrite notes."""
         try:
             self.shift_repo.lock_shift(shift_id, self.org_id)
@@ -49,7 +50,7 @@ class ProgressNoteService:
     # ─────────────────────────────────────────
     # 1. Get progress note for an occurrence
     # ─────────────────────────────────────────
-    async def get_note(self, shift_id: str, occurrence_date: date):
+    def get_note(self, shift_id: UUID, occurrence_date: date):
         try:
             self.note_repo.get_shift(shift_id, self.org_id)
             return self.note_repo.get_by_shift_and_date(shift_id, occurrence_date)
@@ -62,9 +63,9 @@ class ProgressNoteService:
     # ─────────────────────────────────────────
     # 2. List all notes for a client
     # ─────────────────────────────────────────
-    async def get_client_notes(
+    def get_client_notes(
         self,
-        client_id: str,
+        client_id: UUID,
         from_date: date | None = None,
         to_date: date | None = None,
     ) -> list[ClientNoteItemResponse]:
@@ -94,7 +95,7 @@ class ProgressNoteService:
     # ─────────────────────────────────────────
     # 3. Upsert — create or replace entries
     # ─────────────────────────────────────────
-    async def upsert_note(self, shift_id: str, payload: ProgressNoteUpsertSchema):
+    def upsert_note(self, shift_id: UUID, payload: ProgressNoteUpsertSchema):
         try:
             self.shift_repo.lock_shift(shift_id, self.org_id)
             self.note_repo.get_shift(shift_id, self.org_id)

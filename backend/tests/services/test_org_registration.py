@@ -1,4 +1,3 @@
-import asyncio
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -28,7 +27,7 @@ def test_unconfirmed_registration_has_no_side_effects():
     instance = service(False)
     with patch('app.services.org_service.get_supabase_client') as client:
         with pytest.raises(AppError) as error:
-            asyncio.run(instance.register_organization(payload))
+            instance.register_organization(payload)
         assert error.value.status_code == 403
         client.assert_not_called()
     instance.db.commit.assert_not_called()
@@ -40,7 +39,7 @@ def test_owner_retry_repairs_metadata_without_duplicate_organization():
     org_id = uuid4()
     instance.org_repo.get_active_employment_for_user.return_value = SimpleNamespace(role=OrgMemberRole.owner, org_id=org_id)
     with patch('app.services.org_service.get_supabase_client') as client:
-        result = asyncio.run(instance.register_organization(payload))
+        result = instance.register_organization(payload)
         assert result['org_id'] == str(org_id)
         assert client.return_value.auth.admin.update_user_by_id.call_args.args[1]['user_metadata']['first_name'] == 'Saved'
     instance.org_repo.add.assert_not_called()
@@ -53,7 +52,7 @@ def test_existing_worker_cannot_register_as_owner():
     instance.org_repo.get_active_employment_for_user.return_value = SimpleNamespace(role=OrgMemberRole.home_support_worker)
     with patch('app.services.org_service.get_supabase_client') as client:
         with pytest.raises(AppError) as error:
-            asyncio.run(instance.register_organization(payload))
+            instance.register_organization(payload)
         assert error.value.status_code == 409
         client.assert_not_called()
 
@@ -63,7 +62,7 @@ def test_database_failure_does_not_delete_confirmed_identity():
     instance.db.flush.side_effect = RuntimeError('database unavailable')
     with patch('app.services.org_service.get_supabase_client') as client:
         with pytest.raises(AppError):
-            asyncio.run(instance.register_organization(payload))
+            instance.register_organization(payload)
         client.return_value.auth.admin.delete_user.assert_not_called()
     instance.db.rollback.assert_called_once()
 
@@ -71,7 +70,7 @@ def test_database_failure_does_not_delete_confirmed_identity():
 def test_confirmed_signup_creates_owner_and_updates_auth_metadata():
     instance = service()
     with patch('app.services.org_service.get_supabase_client') as client:
-        result = asyncio.run(instance.register_organization(payload))
+        result = instance.register_organization(payload)
         instance.org_repo.add.assert_called_once()
         instance.person_repo.add.assert_called_once()
         instance.db.commit.assert_called_once()
@@ -92,7 +91,7 @@ def test_signup_saves_agency_timezone_with_organization():
         agency_timezone='America/St_Johns',
     )
     with patch('app.services.org_service.get_supabase_client'):
-        asyncio.run(instance.register_organization(registration))
+        instance.register_organization(registration)
     assert instance.org_repo.add.call_args.args[0].billing_timezone == 'America/St_Johns'
 
 

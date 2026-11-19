@@ -39,12 +39,12 @@ def get_org_owner_service(
 # ─────────────────────────────────────────
 @router.post("", response_model=None)
 @limiter.limit("5/minute", key_func=get_remote_address)
-async def register_organization(
+def register_organization(
     request: Request,
     payload: RegisterOrganizationSchema,
     org_service: OrgService = Depends(get_org_user_service),
 ):
-    return await org_service.register_organization(payload)
+    return org_service.register_organization(payload)
 
 
 # ─────────────────────────────────────────
@@ -52,21 +52,21 @@ async def register_organization(
 # Any admin in the org can view it
 # ─────────────────────────────────────────
 @router.get("", response_model=OrganizationResponseSchema)
-async def get_organization(
+def get_organization(
     org_service: OrgService = Depends(get_org_admin_service),
 ):
-    return await org_service.get_organization()
+    return org_service.get_organization()
 
 
 # ─────────────────────────────────────────
 # 3. Update organization (owner only)
 # ─────────────────────────────────────────
 @router.patch("", response_model=OrganizationResponseSchema)
-async def update_organization(
+def update_organization(
     payload: OrganizationUpdateSchema,
     org_service: OrgService = Depends(get_org_owner_service),
 ):
-    return await org_service.update_organization(payload)
+    return org_service.update_organization(payload)
 
 
 # ─────────────────────────────────────────
@@ -74,7 +74,7 @@ async def update_organization(
 # Sets is_active = False — not a hard delete
 # ─────────────────────────────────────────
 @router.delete("")
-async def delete_organization(
+def delete_organization(
     org_service: OrgService = Depends(get_org_owner_service),
 ):
-    return await org_service.delete_organization()
+    return org_service.delete_organization()

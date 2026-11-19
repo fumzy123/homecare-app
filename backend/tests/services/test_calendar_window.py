@@ -1,4 +1,3 @@
-import asyncio
 from datetime import date, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -64,13 +63,13 @@ def test_service_calendar_opt_in_preserves_original_lookup_and_status_filters():
     svc.shift_repo.get_shifts_in_range.return_value = [value]
     svc._build_occurrence_response = lambda s, day, mod, origin=None: SimpleNamespace(
         date=day, start_time=resolve_effective_occurrence(s, day, mod).start_time)
-    result = asyncio.run(svc.get_shifts(date(2026, 10, 25), date(2026, 10, 31), 'worker', 'client', ['cancelled'], calendar_window=True))
+    result = svc.get_shifts(date(2026, 10, 25), date(2026, 10, 31), 'worker', 'client', ['cancelled'], calendar_window=True)
     assert [r.date for r in result] == [date(2026, 10, 19)]
     svc.shift_repo.get_shifts_in_range.assert_called_with(svc.org_id, date(2026, 10, 31), 'worker', 'client', include_rescheduled=True)
-    original = asyncio.run(svc.get_shifts(date(2026, 10, 19), date(2026, 10, 19), completion_statuses=['cancelled']))
+    original = svc.get_shifts(date(2026, 10, 19), date(2026, 10, 19), completion_statuses=['cancelled'])
     assert original[0].date == date(2026, 10, 19)
     assert original[0].start_time == datetime(2026, 10, 27, 9)
-    assert asyncio.run(svc.get_shifts(date(2026, 10, 25), date(2026, 10, 31), completion_statuses=['dropped'], calendar_window=True)) == []
+    assert svc.get_shifts(date(2026, 10, 25), date(2026, 10, 31), completion_statuses=['dropped'], calendar_window=True) == []
 
 
 def test_repository_includes_future_master_moved_in_with_tenant_and_filter_isolation():

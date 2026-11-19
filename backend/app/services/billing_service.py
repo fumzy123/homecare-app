@@ -49,7 +49,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 1. Create subscription + return PaymentIntent client_secret
     # ─────────────────────────────────────────
-    async def create_subscription_intent(self) -> dict:
+    def create_subscription_intent(self) -> dict:
         # Retain the endpoint for old clients, but never create a subscription
         # against the retired single-price configuration. New enrollment needs
         # server-owned plan selection, consent, and trial activation.
@@ -58,7 +58,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 2. Create SetupIntent for updating the card
     # ─────────────────────────────────────────
-    async def create_setup_intent(self) -> dict:
+    def create_setup_intent(self) -> dict:
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:
@@ -81,7 +81,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 3. Set a confirmed payment method as the subscription default
     # ─────────────────────────────────────────
-    async def set_default_payment_method(self, payment_method_id: str) -> dict:
+    def set_default_payment_method(self, payment_method_id: str) -> dict:
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:
@@ -108,7 +108,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 4. Fetch card + invoice data from Stripe
     # ─────────────────────────────────────────
-    async def get_billing_details(self) -> dict:
+    def get_billing_details(self) -> dict:
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:
@@ -156,7 +156,7 @@ class BillingService:
         except Exception as e:
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
 
-    async def invoice_history(self, before=None):
+    def invoice_history(self, before=None):
         org = self.org_repo.get_by_id(self.org_id)
         if not org:
             raise AppError(404, "NOT_FOUND", "Organization not found")
@@ -189,7 +189,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 5. Stripe webhook handler
     # ─────────────────────────────────────────
-    async def handle_webhook(self, payload: bytes, sig_header: str) -> dict:
+    def handle_webhook(self, payload: bytes, sig_header: str) -> dict:
         try:
             event = stripe.Webhook.construct_event(
                 payload, sig_header, settings.stripe_webhook_secret
@@ -310,7 +310,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 6. Customer portal
     # ─────────────────────────────────────────
-    async def create_portal_session(self) -> dict:
+    def create_portal_session(self) -> dict:
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:
@@ -332,7 +332,7 @@ class BillingService:
     # ─────────────────────────────────────────
     # 7. Billing status for the plan card
     # ─────────────────────────────────────────
-    async def get_billing_status(self) -> dict:
+    def get_billing_status(self) -> dict:
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:

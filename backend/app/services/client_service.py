@@ -51,7 +51,7 @@ class ClientService:
     # ─────────────────────────────────────────
     # 1. Create a client
     # ─────────────────────────────────────────
-    async def create_client(self, payload: ClientCreateSchema):
+    def create_client(self, payload: ClientCreateSchema):
         try:
             data = payload.model_dump()
             client = Client(
@@ -76,7 +76,7 @@ class ClientService:
     # ─────────────────────────────────────────
     # 2. List all clients in the admin's org
     # ─────────────────────────────────────────
-    async def get_all_clients(self, status: ClientStatus | None = None):
+    def get_all_clients(self, status: ClientStatus | None = None):
         try:
             return self._attach_many(self.client_repo.get_all(self.org_id, status))
 
@@ -88,7 +88,7 @@ class ClientService:
     # ─────────────────────────────────────────
     # 3. Get a single client
     # ─────────────────────────────────────────
-    async def get_client(self, client_id: str):
+    def get_client(self, client_id: uuid.UUID):
         try:
             return self._attach_one(self.client_repo.get_active_client(client_id, self.org_id))
 
@@ -100,7 +100,7 @@ class ClientService:
     # ─────────────────────────────────────────
     # 4. Update a client (partial)
     # ─────────────────────────────────────────
-    async def update_client(self, client_id: str, payload: ClientUpdateSchema):
+    def update_client(self, client_id: uuid.UUID, payload: ClientUpdateSchema):
         try:
             client = self.client_repo.get_active_client(client_id, self.org_id)
 
@@ -124,7 +124,7 @@ class ClientService:
     # ─────────────────────────────────────────
     # 5. Soft delete a client
     # ─────────────────────────────────────────
-    async def delete_client(self, client_id: str):
+    def delete_client(self, client_id: uuid.UUID):
         try:
             self.cutoff_service.seal_due(self.org_id)
             client = self.client_repo.get_active_client(client_id, self.org_id)

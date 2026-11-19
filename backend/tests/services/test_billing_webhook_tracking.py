@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -114,7 +113,7 @@ def test_invalid_signature_and_unhandled_events_do_not_write_receipts(monkeypatc
     db = MagicMock()
     monkeypatch.setattr(stripe.Webhook, "construct_event", MagicMock(side_effect=stripe.SignatureVerificationError("invalid", "signature")))
     with pytest.raises(AppError) as error:
-        asyncio.run(BillingService(db).handle_webhook(b"payload", "signature"))
+        BillingService(db).handle_webhook(b"payload", "signature")
     assert error.value.status_code == 400
     assert BillingWebhookService(db).receive(event(kind="irrelevant.event")) == {"received": True}
     db.add.assert_not_called()

@@ -1,3 +1,4 @@
+from uuid import UUID
 from sqlalchemy.orm import Session
 from sqlalchemy import extract
 from app.models.leave_record import LeaveRecord
@@ -9,7 +10,7 @@ class LeaveRepository:
     def __init__(self, db: Session):
         self.db = db
 
-    def get_worker(self, worker_id: str, org_id) -> Employment:
+    def get_worker(self, worker_id: UUID, org_id) -> Employment:
         worker = (
             self.db.query(Employment)
             .filter(
@@ -23,7 +24,7 @@ class LeaveRepository:
             raise AppError(404, "WORKER_NOT_FOUND", "Worker not found")
         return worker
 
-    def list_by_worker_and_year(self, worker_id: str, org_id, year: int) -> list[LeaveRecord]:
+    def list_by_worker_and_year(self, worker_id: UUID, org_id, year: int) -> list[LeaveRecord]:
         """Fetch all leave records for a worker in a given calendar year.
 
         Filters by worker, organisation, and year extracted from start_date.
@@ -49,7 +50,7 @@ class LeaveRepository:
             .all()
         )
 
-    def get_by_id_worker_org(self, leave_id: str, worker_id: str, org_id) -> LeaveRecord:
+    def get_by_id_worker_org(self, leave_id: UUID, worker_id: UUID, org_id) -> LeaveRecord:
         """Fetch a single leave record by primary key scoped to a worker and organisation.
 
         Raises AppError with 404 if no matching record exists — never

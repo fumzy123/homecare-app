@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -71,7 +70,7 @@ def test_invoice_history_shows_unpaid_total_and_owned_pagination(monkeypatch):
         id='in_unpaid', number='CH-123', created=123, total=40000, amount_paid=0,
         amount_remaining=40000, currency='cad', status='open', hosted_invoice_url=None,
     )]), None)
-    result = asyncio.run(service.invoice_history('in_cursor'))
+    result = service.invoice_history('in_cursor')
     row = result['invoices'][0]
     assert row['total'] == row['amount_remaining'] == 40000 and row['amount_paid'] == 0
     assert row['hosted_invoice_url'] is None and result['next_cursor'] == 'in_unpaid'
@@ -82,17 +81,17 @@ def test_foreign_invoice_cursor_cannot_read_another_agency(monkeypatch):
     service, fake = invoice_service(monkeypatch)
     fake.Invoice.retrieve.return_value = {'customer': 'cus_foreign'}
     with pytest.raises(AppError) as error:
-        asyncio.run(service.invoice_history('in_foreign'))
+        service.invoice_history('in_foreign')
     assert error.value.status_code == 404
     fake.Invoice.list.assert_not_called()
 
 
 def test_no_customer_has_empty_history_and_stripe_failure_is_not_empty(monkeypatch):
     service, fake = invoice_service(monkeypatch, None)
-    assert asyncio.run(service.invoice_history()) == {'invoices': [], 'next_cursor': None}
+    assert service.invoice_history() == {'invoices': [], 'next_cursor': None}
     fake.Invoice.list.assert_not_called()
     service.org_repo.get_by_id.return_value.stripe_customer_id = 'cus_ours'
     fake.Invoice.list.side_effect = RuntimeError('private remote details')
     with pytest.raises(AppError) as error:
-        asyncio.run(service.invoice_history())
+        service.invoice_history()
     assert error.value.status_code == 503 and 'private' not in error.value.message

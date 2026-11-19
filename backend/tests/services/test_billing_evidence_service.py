@@ -1,6 +1,5 @@
 from app.models.activity import ActivityEvent
 from app.models import Base
-import asyncio
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import MagicMock
 from uuid import uuid4
@@ -80,7 +79,7 @@ def test_series_cancellation_retains_deleted_override_and_original_client(db):
     shift.recurrence_end_date = date(2026, 9, 15)
     db.commit()
     service = shift_service(db, shift)
-    asyncio.run(service.cancel_from_date(shift.id, ShiftCancelFromSchema(occurrence_date=date(2026, 9, 13))))
+    service.cancel_from_date(shift.id, ShiftCancelFromSchema(occurrence_date=date(2026, 9, 13)))
     assert db.query(ShiftModification).count() == 0
     # Further edits to the master cannot transfer the delivered visit.
     shift.client_id = uuid4()
@@ -95,26 +94,26 @@ def test_series_cancellation_retains_deleted_override_and_original_client(db):
 def test_master_reassignment_preserves_historical_client(db):
     shift, _ = visit(db)
     original = shift.client_id
-    asyncio.run(shift_service(db, shift).update_shift(shift.id, ShiftUpdateSchema(client_id=uuid4())))
+    shift_service(db, shift).update_shift(shift.id, ShiftUpdateSchema(client_id=uuid4()))
     assert [row.client_id for row in estimate(db, shift.org_id)] == [original]
 
 
 def test_explicit_corrections_append_versions_and_move_usage_out_of_period(db):
     shift, mod = visit(db)
     service = shift_service(db, shift)
-    asyncio.run(service.update_modification(shift.id, mod.original_date,
-        ShiftModificationUpdateSchema(new_start_time=datetime(2026, 10, 3, 9))))
+    service.update_modification(shift.id, mod.original_date,
+        ShiftModificationUpdateSchema(new_start_time=datetime(2026, 10, 3, 9)))
     assert estimate(db, shift.org_id) == ()
     assert len(estimate(db, shift.org_id, 10)) == 1
     rows = db.query(BillingVisitEvidence).order_by(BillingVisitEvidence.revision).all()
     assert [row.local_start.month for row in rows] == [9, 10]
-    asyncio.run(service.update_modification(shift.id, mod.original_date,
-        ShiftModificationUpdateSchema(completion_status=Status.cancelled)))
+    service.update_modification(shift.id, mod.original_date,
+        ShiftModificationUpdateSchema(completion_status=Status.cancelled))
     assert estimate(db, shift.org_id, 10) == ()
     assert db.query(BillingVisitEvidence).count() == 3
     # A note-only edit is not a financial revision.
-    asyncio.run(service.update_modification(shift.id, mod.original_date,
-        ShiftModificationUpdateSchema(notes="corrected note")))
+    service.update_modification(shift.id, mod.original_date,
+        ShiftModificationUpdateSchema(notes="corrected note"))
     assert db.query(BillingVisitEvidence).count() == 3
 
 
@@ -124,7 +123,7 @@ def test_failed_edit_rolls_back_staged_evidence_and_schedule(db):
     service = shift_service(db, shift)
     service._enforce_scheduling_rules.side_effect = AppError(409, "CONFLICT", "conflict")
     with pytest.raises(AppError):
-        asyncio.run(service.update_shift(shift.id, ShiftUpdateSchema(start_time=original - timedelta(hours=1))))
+        service.update_shift(shift.id, ShiftUpdateSchema(start_time=original - timedelta(hours=1)))
     assert db.query(BillingVisitEvidence).count() == 0
     assert shift.start_time == original
 
@@ -159,8 +158,8 @@ def test_completion_uses_agency_time_and_records_evidence(db):
 
 def test_explicit_reopen_counts_only_while_live(db):
     shift, mod = visit(db)
-    asyncio.run(shift_service(db, shift).update_modification(shift.id, mod.original_date,
-        ShiftModificationUpdateSchema(completion_status=Status.scheduled)))
+    shift_service(db, shift).update_modification(shift.id, mod.original_date,
+        ShiftModificationUpdateSchema(completion_status=Status.scheduled))
     assert len(estimate(db, shift.org_id)) == 1
     shift.status = ShiftStatus.cancelled
     db.commit()
@@ -187,7 +186,7 @@ def test_archiving_client_preserves_history_before_truncation(db):
     service.shift_repo = ShiftRepository(db)
     service.evidence_service = BillingEvidenceService(db, shift.org_id)
     service.cutoff_service = MagicMock()
-    asyncio.run(service.delete_client(shift.client_id))
+    service.delete_client(shift.client_id)
     assert db.query(ShiftModification).count() == 0
     evidence = db.query(BillingVisitEvidence).one()
     assert evidence.client_id == shift.client_id
@@ -198,8 +197,8 @@ def test_archiving_client_preserves_history_before_truncation(db):
 def test_deleted_cancelled_correction_cannot_resurrect_usage(db):
     shift, mod = visit(db)
     service = shift_service(db, shift)
-    asyncio.run(service.update_modification(shift.id, mod.original_date,
-        ShiftModificationUpdateSchema(completion_status=Status.cancelled)))
+    service.update_modification(shift.id, mod.original_date,
+        ShiftModificationUpdateSchema(completion_status=Status.cancelled))
     db.delete(mod)
     db.commit()
     assert estimate(db, shift.org_id) == ()

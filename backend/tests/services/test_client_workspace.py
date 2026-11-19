@@ -1,4 +1,3 @@
-import asyncio
 from datetime import date
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -44,7 +43,7 @@ def payload(count=1):
 def test_append_retains_original_note_and_uses_shared_lock():
     original = [{'time': '10:00', 'content': 'Original entry'}]
     svc, shift_id = service(original), uuid4()
-    result = asyncio.run(svc.append_entry(shift_id, payload()))
+    result = svc.append_entry(shift_id, payload())
     svc.shift_repo.lock_shift.assert_called_once_with(shift_id, svc.org_id)
     svc.note_repo.get_shift.assert_called_once_with(shift_id, svc.org_id)
     assert result.entries[0] == original[0]
@@ -55,7 +54,7 @@ def test_append_retains_original_note_and_uses_shared_lock():
 def test_stale_note_is_rejected_without_overwriting():
     svc = service([{'time': '10:00', 'content': 'One'}, {'time': '11:00', 'content': 'Two'}])
     with pytest.raises(AppError) as exc:
-        asyncio.run(svc.append_entry(uuid4(), payload()))
+        svc.append_entry(uuid4(), payload())
     assert exc.value.code == 'NOTE_CHANGED'
     assert len(svc.note_repo.get_by_shift_and_date.return_value.entries) == 2
     svc.db.commit.assert_not_called()
@@ -66,7 +65,7 @@ def test_other_agency_shift_stops_before_notes_are_read():
     svc = service([])
     svc.shift_repo.lock_shift.side_effect = AppError(404, 'NOT_FOUND', 'Shift not found')
     with pytest.raises(AppError):
-        asyncio.run(svc.append_entry(uuid4(), payload(0)))
+        svc.append_entry(uuid4(), payload(0))
     svc.note_repo.get_by_shift_and_date.assert_not_called()
     svc.db.commit.assert_not_called()
 
@@ -75,7 +74,7 @@ def test_new_note_requires_a_real_occurrence():
     svc = service(None)
     with patch('app.services.progress_note_service.shift_has_occurrence_on', return_value=False):
         with pytest.raises(AppError) as exc:
-            asyncio.run(svc.append_entry(uuid4(), payload(0)))
+            svc.append_entry(uuid4(), payload(0))
     assert exc.value.status_code == 404
     svc.note_repo.add.assert_not_called()
     svc.db.commit.assert_not_called()

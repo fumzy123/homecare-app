@@ -44,6 +44,17 @@ from app.domain.scheduling import (
 )
 
 
+def _validate_schedule_window(from_date: date, to_date: date, *, max_days: int):
+    if to_date < from_date:
+        raise AppError(400, "INVALID_DATE_RANGE", "to_date must be on or after from_date")
+    if (to_date - from_date).days >= max_days:
+        raise AppError(400, "SHIFT_DATE_RANGE_TOO_LARGE", f"Shift date range cannot exceed {max_days} days")
+
+
+# The agency attendance report requests a complete calendar year, including leap years.
+ADMIN_SCHEDULE_MAX_DAYS = 366
+
+
 class ShiftService:
 
     def __init__(self, db: Session, current_user: SupabaseUser):
@@ -74,7 +85,7 @@ class ShiftService:
     def _worker_notifications(self):
         return WorkerNotificationService(self.db, self.org_id, self.current_employment_id)
 
-    def _get_active_shift(self, shift_id: str) -> Shift:
+    def _get_active_shift(self, shift_id: uuid.UUID) -> Shift:
         return self.shift_repo.get_active_shift(shift_id, self.org_id)
 
     def _check_coverage_bounds(self, shift, start, end_date, recurring, client_id=None, worker_id=None):
@@ -247,7 +258,7 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 1. Create a single or recurring shift
     # ─────────────────────────────────────────
-    async def create_shift(self, payload: ShiftCreateSchema, *, commit=True):
+    def create_shift(self, payload: ShiftCreateSchema, *, commit=True):
         try:
             self.cutoff_service.seal_due(self.org_id)
             client = self._validate_shift_participants(
@@ -316,13 +327,14 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 2a. Get occurrence counts by status (includes cancelled)
     # ─────────────────────────────────────────
-    async def get_stats(
+    def get_stats(
         self,
         from_date: date,
         to_date: date,
-        worker_id: str | None = None,
-        client_id: str | None = None,
+        worker_id: uuid.UUID | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> dict:
+        _validate_schedule_window(from_date, to_date, max_days=ADMIN_SCHEDULE_MAX_DAYS)
         try:
             shifts = self.shift_repo.get_shifts_in_range(self.org_id, to_date, worker_id, client_id)
 
@@ -348,20 +360,20 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 2b. Worker stats — hours and overtime
     # ─────────────────────────────────────────
-    def _calculate_hours_in_range(self, worker_id: str, from_date: date, to_date: date) -> float:
+    def _calculate_hours_in_range(self, worker_id: uuid.UUID, from_date: date, to_date: date) -> float:
         """Total scheduled hours for a worker between from_date and to_date (inclusive)."""
         shifts = self.shift_repo.get_shifts_in_range(self.org_id, to_date, worker_id=worker_id)
         hours = sum(hours_by_week(shifts, from_date, to_date).values())
         return round(hours, 2)
 
-    def _calculate_overtime_in_range(self, worker_id: str, from_date: date, to_date: date, weekly_cap: int) -> float:
+    def _calculate_overtime_in_range(self, worker_id: uuid.UUID, from_date: date, to_date: date, weekly_cap: int) -> float:
         """Sum of hours exceeding weekly_cap for each ISO week that overlaps from_date..to_date."""
         shifts = self.shift_repo.get_shifts_in_range(self.org_id, to_date, worker_id=worker_id)
         week_hours = hours_by_week(shifts, from_date, to_date)
         overtime = sum(max(0.0, h - weekly_cap) for h in week_hours.values())
         return round(overtime, 2)
 
-    async def get_worker_stats(self, worker_id: str) -> dict:
+    def get_worker_stats(self, worker_id: uuid.UUID) -> dict:
         today = date.today()
         week_sun, week_sat = iso_week_range(today)
         month_start = today.replace(day=1)
@@ -391,18 +403,18 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 2c. Care metrics — scheduled vs delivered
     # ─────────────────────────────────────────
-    async def get_care_metrics(
+    def get_care_metrics(
         self,
         from_date: date,
         to_date: date,
-        worker_id: str | None = None,
-        client_id: str | None = None,
+        worker_id: uuid.UUID | None = None,
+        client_id: uuid.UUID | None = None,
     ) -> dict:
         """Period totals of scheduled care (every non-cancelled occurrence) vs
         delivered care (completed occurrences). Delivered
         is provisional — derived from completed shifts until EVV lands."""
         try:
-            occurrences = await self.get_shifts(from_date, to_date, worker_id, client_id)
+            occurrences = self.get_shifts(from_date, to_date, worker_id, client_id)
 
             def hours(o) -> float:
                 return (o.end_time - o.start_time).total_seconds() / 3600.0
@@ -431,15 +443,16 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 2. Get expanded occurrences for a date range
     # ─────────────────────────────────────────
-    async def get_shifts(
+    def get_shifts(
         self,
         from_date: date,
         to_date: date,
-        worker_id: str | None = None,
-        client_id: str | None = None,
+        worker_id: uuid.UUID | None = None,
+        client_id: uuid.UUID | None = None,
         completion_statuses: list[str] | None = None,
         calendar_window: bool = False,
     ) -> list[ShiftOccurrenceResponse]:
+        _validate_schedule_window(from_date, to_date, max_days=ADMIN_SCHEDULE_MAX_DAYS)
         try:
             shifts = self.shift_repo.get_shifts_in_range(
                 self.org_id, to_date, worker_id, client_id,
@@ -476,33 +489,22 @@ class ShiftService:
         except Exception as e:
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
 
-    async def get_current_worker_shifts(
+    def get_current_worker_shifts(
         self,
         from_date: date,
         to_date: date,
     ) -> list[ShiftOccurrenceResponse]:
         """Return occurrences for the signed-in worker only."""
-        if to_date < from_date:
-            raise AppError(
-                status_code=400,
-                code="INVALID_DATE_RANGE",
-                message="to_date must be on or after from_date",
-            )
-        if (to_date - from_date).days > 30:
-            raise AppError(
-                status_code=400,
-                code="SHIFT_DATE_RANGE_TOO_LARGE",
-                message="Shift date range cannot exceed 31 days",
-            )
-        return await self.get_shifts(
+        _validate_schedule_window(from_date, to_date, max_days=31)
+        return self.get_shifts(
             from_date,
             to_date,
-            worker_id=str(self.current_employment_id),
+            worker_id=self.current_employment_id,
         )
 
-    async def get_current_worker_shift_occurrence(
+    def get_current_worker_shift_occurrence(
         self,
-        shift_id: str,
+        shift_id: uuid.UUID,
         occurrence_date: date,
     ) -> WorkerShiftDetailResponse:
         """Return one effective occurrence assigned to the signed-in worker."""
@@ -539,7 +541,7 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 3. Get master shift record
     # ─────────────────────────────────────────
-    async def get_shift(self, shift_id: str):
+    def get_shift(self, shift_id: uuid.UUID):
         try:
             return self._get_active_shift(shift_id)
         except AppError:
@@ -550,7 +552,7 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 4. Update master shift (affects all future occurrences)
     # ─────────────────────────────────────────
-    async def update_shift(self, shift_id: str, payload: ShiftUpdateSchema, *, commit=True):
+    def update_shift(self, shift_id: uuid.UUID, payload: ShiftUpdateSchema, *, commit=True):
         try:
             self.cutoff_service.seal_due(self.org_id)
             self.shift_repo.lock_shift(shift_id, self.org_id)
@@ -653,7 +655,7 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 5. Cancel entire shift schedule (soft delete)
     # ─────────────────────────────────────────
-    async def cancel_shift(self, shift_id: str, payload: ShiftCancelSchema):
+    def cancel_shift(self, shift_id: uuid.UUID, payload: ShiftCancelSchema):
         try:
             self.cutoff_service.seal_due(self.org_id)
             self.shift_repo.lock_shift(shift_id, self.org_id)
@@ -684,7 +686,7 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 6. Create a modification for a specific occurrence
     # ─────────────────────────────────────────
-    async def create_modification(self, shift_id: str, payload: ShiftModificationCreateSchema, *, commit=True):
+    def create_modification(self, shift_id: uuid.UUID, payload: ShiftModificationCreateSchema, *, commit=True):
         try:
             self.cutoff_service.seal_due(self.org_id)
             self.shift_repo.lock_shift(shift_id, self.org_id)
@@ -750,9 +752,9 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 7. Update an existing modification
     # ─────────────────────────────────────────
-    async def update_modification(
+    def update_modification(
         self,
-        shift_id: str,
+        shift_id: uuid.UUID,
         original_date: date,
         payload: ShiftModificationUpdateSchema,
     ):
@@ -807,7 +809,7 @@ class ShiftService:
     # 8. Cancel this occurrence and all following
     # Truncates recurrence_end_date; cancels all if first occurrence
     # ─────────────────────────────────────────
-    async def cancel_from_date(self, shift_id: str, payload: ShiftCancelFromSchema):
+    def cancel_from_date(self, shift_id: uuid.UUID, payload: ShiftCancelFromSchema):
         try:
             self.cutoff_service.seal_due(self.org_id)
             self.shift_repo.lock_shift(shift_id, self.org_id)
@@ -844,7 +846,7 @@ class ShiftService:
     # ─────────────────────────────────────────
     # 9. Edit this occurrence and all following (splits the series)
     # ─────────────────────────────────────────
-    async def edit_from_date(self, shift_id: str, payload: ShiftEditFromSchema, *, commit=True):
+    def edit_from_date(self, shift_id: uuid.UUID, payload: ShiftEditFromSchema, *, commit=True):
         try:
             self.cutoff_service.seal_due(self.org_id)
             self.shift_repo.lock_shift(shift_id, self.org_id)
@@ -998,7 +1000,7 @@ class ShiftService:
                       if leave_overlaps(effective.start_time, effective.end_time, leave)}
         return ReplacementAvailabilityResponse(on_leave_worker_ids=sorted(worker_ids, key=str))
 
-    async def replace_dropped_visit(self, shift_id, day, payload):
+    def replace_dropped_visit(self, shift_id, day, payload):
         from app.repositories.leave_repository import LeaveRepository
         from app.repositories.worker_availability_repository import WorkerAvailabilityRepository
         from app.core.enums import WeekDay
@@ -1037,7 +1039,7 @@ class ShiftService:
                 if covered_until < boundary:
                     raise AppError(409, 'WORKER_UNAVAILABLE', 'The replacement visit falls outside recorded worker availability.')
                 cursor = boundary
-            replacement = await self.create_shift(ShiftCreateSchema(worker_id=payload.worker_id, client_id=master.client_id,
+            replacement = self.create_shift(ShiftCreateSchema(worker_id=payload.worker_id, client_id=master.client_id,
                 start_time=effective.start_time, end_time=effective.end_time, location=effective.location,
                 notes=effective.instructions), commit=False)
             replacement.weekly_care_need_id = master.weekly_care_need_id

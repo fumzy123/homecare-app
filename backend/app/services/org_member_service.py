@@ -1,3 +1,4 @@
+from uuid import UUID
 from app.services.billing_access_service import BillingAccessService
 from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
@@ -89,7 +90,7 @@ class OrgMemberService:
     # ─────────────────────────────────────────
     # 1. Accept invite — create Person + Employment
     # ─────────────────────────────────────────
-    async def create_member(self, payload: AcceptInvitationSchema):
+    def create_member(self, payload: AcceptInvitationSchema):
         try:
             invitation = self.invitation_repo.get_pending_for_identity(
                 self.current_user.id, self.current_user.email, lock=True,
@@ -191,7 +192,7 @@ class OrgMemberService:
     # ─────────────────────────────────────────
     # 2. List all members — optional ?role= filter
     # ─────────────────────────────────────────
-    async def get_all_members(self, role: OrgMemberRole | None = None):
+    def get_all_members(self, role: OrgMemberRole | None = None):
         try:
             employments = self.employment_repo.get_all_active_by_org(self.org_id, role)
             rows = [_flat_response(e) for e in employments]
@@ -207,7 +208,7 @@ class OrgMemberService:
     # ─────────────────────────────────────────
     # 3. Get a single member
     # ─────────────────────────────────────────
-    async def get_member(self, member_id: str):
+    def get_member(self, member_id: UUID):
         try:
             employment = self.employment_repo.get_active_by_id_and_org(member_id, self.org_id)
             from app.domain.workforce import Workforce
@@ -222,7 +223,7 @@ class OrgMemberService:
     # ─────────────────────────────────────────
     # 4. Admin updates any member in their org
     # ─────────────────────────────────────────
-    async def update_member(self, member_id: str, payload: OrgMemberUpdateSchema):
+    def update_member(self, member_id: UUID, payload: OrgMemberUpdateSchema):
         try:
             employment = self.employment_repo.get_active_by_id_and_org(member_id, self.org_id)
             person = employment.person
@@ -255,7 +256,7 @@ class OrgMemberService:
     # ─────────────────────────────────────────
     # 5. Member updates their own profile
     # ─────────────────────────────────────────
-    async def update_self(self, member_id: str, payload: OrgMemberSelfUpdateSchema):
+    def update_self(self, member_id: UUID, payload: OrgMemberSelfUpdateSchema):
         try:
             employment = self.employment_repo.get_by_id(member_id)
             if not employment:
@@ -303,7 +304,7 @@ class OrgMemberService:
     # the auth user, keeping person.supabase_user_id intact so a rehire can reuse
     # the same identity. See create_invitation's returning-worker branch.
     # ─────────────────────────────────────────
-    async def delete_member(self, member_id: str):
+    def delete_member(self, member_id: UUID):
         try:
             employment = self.employment_repo.get_active_by_id_and_org(member_id, self.org_id)
             person = employment.person

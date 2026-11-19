@@ -1,6 +1,5 @@
 """Real PostgreSQL activity, recipient isolation and transactional request tests."""
 
-import asyncio
 import os
 from datetime import datetime, date, timedelta, timezone
 from types import SimpleNamespace as NS
@@ -204,9 +203,7 @@ def test_overtime_has_one_decision_and_completed_activity(scene):
             OvertimeRejectSchema(notification_id=request.notification_id)
         )
     assert blocked.value.status_code == 403
-    shift = asyncio.run(
-        svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
-    )
+    shift = svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
     assert request.status == "approved" and request.shift_id == shift.id
     assert (
         s.db.query(ActivityEvent)
@@ -220,9 +217,7 @@ def test_overtime_has_one_decision_and_completed_activity(scene):
         if i.stage == "review_overtime"
     ]
     with pytest.raises(AppError) as again:
-        asyncio.run(
-            svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
-        )
+        svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
     assert again.value.code == "REQUEST_DECIDED"
     assert s.db.query(Shift).filter_by(org_id=s.org.id).count() == 1
 
@@ -283,14 +278,14 @@ def test_failed_approval_rolls_back_shift_decision_and_activity(scene, monkeypat
 
     monkeypatch.setattr(svc.activity_repo, "record", fail)
     with pytest.raises(RuntimeError, match="activity insert failed"):
-        asyncio.run(svc.approve(OvertimeApproveSchema(notification_id=notification_id)))
+        svc.approve(OvertimeApproveSchema(notification_id=notification_id))
     s.db.expire_all()
     assert request.status == "pending" and request.shift_id is None
     assert s.db.query(Shift).filter_by(org_id=s.org.id).count() == 0
     assert s.db.query(ActivityEvent).filter_by(org_id=s.org.id).count() == 0
     assert svc.notification_repo.get_by_id(notification_id).resolved_at is None
     monkeypatch.setattr(svc.activity_repo, "record", original)
-    asyncio.run(svc.approve(OvertimeApproveSchema(notification_id=notification_id)))
+    svc.approve(OvertimeApproveSchema(notification_id=notification_id))
     assert s.db.query(Shift).filter_by(org_id=s.org.id).count() == 1
 
 
@@ -302,8 +297,7 @@ def test_overtime_schedule_changes_update_existing_care_atomically(scene, scope)
 
     s = scene
     base = request_payload(s)
-    master = asyncio.run(
-        ShiftService(s.db, s.users[0]).create_shift(
+    master = ShiftService(s.db, s.users[0]).create_shift(
             ShiftCreateSchema(
                 worker_id=base.worker_id,
                 client_id=base.client_id,
@@ -314,7 +308,6 @@ def test_overtime_schedule_changes_update_existing_care_atomically(scene, scope)
                 else None,
             )
         )
-    )
     start = base.start_time + timedelta(days=1 if scope == "following" else 0, hours=3)
     end = start + timedelta(hours=2)
     changes = (
@@ -338,9 +331,7 @@ def test_overtime_schedule_changes_update_existing_care_atomically(scene, scope)
     svc = OvertimeService(s.db, s.users[0])
     svc.request(OvertimeApprovalRequestSchema(**data))
     request = s.db.query(OvertimeRequest).filter_by(org_id=s.org.id).one()
-    asyncio.run(
-        svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
-    )
+    svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
     assert request.status == "approved"
     assert s.db.query(Shift).filter_by(org_id=s.org.id).count() == (
         2 if scope == "following" else 1
@@ -363,8 +354,7 @@ def test_schedule_changed_after_request_requires_new_review(scene):
 
     s = scene
     base = request_payload(s)
-    master = asyncio.run(
-        ShiftService(s.db, s.users[0]).create_shift(
+    master = ShiftService(s.db, s.users[0]).create_shift(
             ShiftCreateSchema(
                 worker_id=base.worker_id,
                 client_id=base.client_id,
@@ -372,7 +362,6 @@ def test_schedule_changed_after_request_requires_new_review(scene):
                 end_time=base.end_time,
             )
         )
-    )
     svc = OvertimeService(s.db, s.users[0])
     svc.request(
         OvertimeApprovalRequestSchema(
@@ -392,9 +381,7 @@ def test_schedule_changed_after_request_requires_new_review(scene):
     master.notes = "Changed by another manager"
     s.db.commit()
     with pytest.raises(AppError) as stale:
-        asyncio.run(
-            svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
-        )
+        svc.approve(OvertimeApproveSchema(notification_id=request.notification_id))
     assert stale.value.code == "SCHEDULE_CHANGED"
     assert request.status == "pending" and master.start_time == base.start_time
 

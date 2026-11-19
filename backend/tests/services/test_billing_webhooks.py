@@ -1,7 +1,6 @@
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
-import asyncio
 from uuid import uuid4
 
 import pytest
@@ -123,7 +122,7 @@ def test_retired_checkout_never_creates_a_legacy_subscription(service, monkeypat
     monkeypatch.setattr(stripe.Customer, 'create', create_customer)
     monkeypatch.setattr(stripe.Subscription, 'create', create_subscription)
     with pytest.raises(AppError) as error:
-        asyncio.run(service.create_subscription_intent())
+        service.create_subscription_intent()
     assert error.value.status_code == 409
     assert error.value.code == 'USE_ONBOARDING'
     create_customer.assert_not_called()

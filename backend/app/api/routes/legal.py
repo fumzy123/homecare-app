@@ -42,7 +42,7 @@ def _resolve_org(current_user, db: Session) -> Organization:
 
 
 @router.get("/status", response_model=TermsStatusResponse)
-async def get_terms_status(
+def get_terms_status(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -56,7 +56,7 @@ async def get_terms_status(
 
 
 @router.post("/accept", response_model=TermsStatusResponse)
-async def accept_terms(
+def accept_terms(
     payload: AcceptTermsPayload,
     current_user=Depends(require_admin),
     db: Session = Depends(get_db),

@@ -13,7 +13,7 @@ from app.core.config import settings
 security = HTTPBearer()
 
 
-async def get_current_user(token=Depends(security)) -> SupabaseUser:
+def get_current_user(token=Depends(security)) -> SupabaseUser:
     supabase = get_supabase_client()
     try:
         response = supabase.auth.get_user(token.credentials)
@@ -47,7 +47,7 @@ def _get_active_employment(current_user: SupabaseUser, db: Session) -> Employmen
     ).first()
 
 
-async def require_admin(
+def require_admin(
     current_user: SupabaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> SupabaseUser:
@@ -57,7 +57,7 @@ async def require_admin(
     return current_user
 
 
-async def require_owner(
+def require_owner(
     current_user: SupabaseUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> SupabaseUser:

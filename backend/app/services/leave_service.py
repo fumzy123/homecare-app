@@ -1,3 +1,4 @@
+from uuid import UUID
 from sqlalchemy.orm import Session
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -28,13 +29,13 @@ class LeaveService:
             raise AppError(404, "NOT_FOUND", "Member record not found")
         self.org_id = self.member.org_id
 
-    def list_leave_records(self, worker_id: str, year: int) -> list[LeaveRecord]:
+    def list_leave_records(self, worker_id: UUID, year: int) -> list[LeaveRecord]:
         self.leave_repo.get_worker(worker_id, self.org_id)
         return self.leave_repo.list_by_worker_and_year(worker_id, self.org_id, year)
 
     def create_leave_record(
         self,
-        worker_id: str,
+        worker_id: UUID,
         payload: LeaveRecordCreateSchema,
     ) -> LeaveRecord:
         self.leave_repo.get_worker(worker_id, self.org_id)
@@ -83,7 +84,7 @@ class LeaveService:
     def review_leave(self, worker_id, payload):
         return self._review(worker_id, payload)[2]
 
-    def delete_leave_record(self, worker_id: str, leave_id: str) -> None:
+    def delete_leave_record(self, worker_id: UUID, leave_id: UUID) -> None:
         self.org_repo.lock_by_id(self.org_id)
         self.leave_repo.get_worker(worker_id, self.org_id)
         record = self.leave_repo.get_by_id_worker_org(leave_id, worker_id, self.org_id)

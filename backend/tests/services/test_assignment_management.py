@@ -247,13 +247,12 @@ def test_unique_open_assignment_constraint_allows_history_only(case):
 
 @pytest.mark.parametrize('action', ['cancel_shift', 'cancel_from_date'])
 def test_old_series_cancellation_cannot_bypass_assignment_workflow(case, action):
-    import asyncio
     from app.schemas.shift import ShiftCancelSchema, ShiftCancelFromSchema
     c = case
     service = ShiftService(c.db, c.user)
     service.cutoff_service = MagicMock()
     payload = ShiftCancelSchema() if action == 'cancel_shift' else ShiftCancelFromSchema(occurrence_date=c.payload.stops_from)
     with pytest.raises(AppError) as error:
-        asyncio.run(getattr(service, action)(c.shifts[2].id, payload))
+        getattr(service, action)(c.shifts[2].id, payload)
     assert error.value.code == 'MANAGE_ASSIGNMENT_REQUIRED'
     assert c.shifts[2].deleted_at is None and c.assignments[2].ends_before is None

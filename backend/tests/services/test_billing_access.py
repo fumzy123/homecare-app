@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -139,7 +138,7 @@ def test_expired_invitation_agency_is_checked_before_creating_person(monkeypatch
     guard = MagicMock(side_effect=AppError(403, 'BILLING_READ_ONLY', 'Read only'))
     monkeypatch.setattr(BillingAccessService, 'require_org_write', guard)
     with pytest.raises(AppError):
-        asyncio.run(service.create_member(SimpleNamespace()))
+        service.create_member(SimpleNamespace())
     guard.assert_called_once_with(org_id)
     service.invitation_repo.get_pending_for_identity.assert_called_once_with(user.id, user.email, lock=True)
     service.person_repo.get_by_email.assert_not_called()

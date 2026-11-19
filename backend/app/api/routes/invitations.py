@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 from app.db.session import get_db
@@ -23,12 +24,12 @@ def get_invitation_service(
 # ─────────────────────────────────────────
 @router.post("")
 @limiter.limit("20/hour")
-async def create_invitation(
+def create_invitation(
     request: Request,
     payload: CreateInvitationSchema,
     invitation_service: InvitationService = Depends(get_invitation_service),
 ):
-    return await invitation_service.create_invitation(payload)
+    return invitation_service.create_invitation(payload)
 
 
 # ─────────────────────────────────────────
@@ -36,10 +37,10 @@ async def create_invitation(
 # Returns pending and accepted
 # ─────────────────────────────────────────
 @router.get("")
-async def list_invitations(
+def list_invitations(
     invitation_service: InvitationService = Depends(get_invitation_service),
 ):
-    return await invitation_service.list_invitations()
+    return invitation_service.list_invitations()
 
 
 # ─────────────────────────────────────────
@@ -48,20 +49,20 @@ async def list_invitations(
 # ─────────────────────────────────────────
 @router.post("/{invitation_id}/resend")
 @limiter.limit("20/hour")
-async def resend_invitation(
+def resend_invitation(
     request: Request,  # noqa: ARG001 — required by slowapi rate limiter
-    invitation_id: str,
+    invitation_id: UUID,
     invitation_service: InvitationService = Depends(get_invitation_service),
 ):
-    return await invitation_service.resend_invitation(invitation_id)
+    return invitation_service.resend_invitation(invitation_id)
 
 
 # ─────────────────────────────────────────
 # 4. Revoke an invitation
 # ─────────────────────────────────────────
 @router.delete("/{invitation_id}")
-async def revoke_invitation(
-    invitation_id: str,
+def revoke_invitation(
+    invitation_id: UUID,
     invitation_service: InvitationService = Depends(get_invitation_service),
 ):
-    return await invitation_service.revoke_invitation(invitation_id)
+    return invitation_service.revoke_invitation(invitation_id)

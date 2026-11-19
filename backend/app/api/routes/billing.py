@@ -381,38 +381,42 @@ def get_billing_webhook_service(
 
 
 @router.post("/subscribe")
-async def create_subscription_intent(
+def create_subscription_intent(
     billing_service: BillingService = Depends(get_owner_billing_service),
 ):
-    return await billing_service.create_subscription_intent()
+    return billing_service.create_subscription_intent()
+
+
+async def get_webhook_body(request: Request) -> bytes:
+    return await request.body()
 
 
 @router.post("/webhook")
-async def stripe_webhook(
+def stripe_webhook(
     request: Request,
+    payload: bytes = Depends(get_webhook_body),
     billing_service: BillingService = Depends(get_billing_webhook_service),
 ):
-    payload = await request.body()
     sig_header = request.headers.get("stripe-signature", "")
-    return await billing_service.handle_webhook(payload, sig_header)
+    return billing_service.handle_webhook(payload, sig_header)
 
 
 @router.post("/portal")
-async def create_portal_session(
+def create_portal_session(
     billing_service: BillingService = Depends(get_owner_billing_service),
 ):
-    return await billing_service.create_portal_session()
+    return billing_service.create_portal_session()
 
 
 @router.get("/status")
-async def get_billing_status(
+def get_billing_status(
     billing_service: BillingService = Depends(get_billing_service),
 ):
-    return await billing_service.get_billing_status()
+    return billing_service.get_billing_status()
 
 
 @router.post("/setup-intent")
-async def create_setup_intent(
+def create_setup_intent(
     billing_profile_service: BillingProfileService = Depends(get_billing_profile_service),
 ):
     return billing_profile_service.setup()
@@ -423,7 +427,7 @@ class SetDefaultCardPayload(BaseModel):
 
 
 @router.post("/set-default-card")
-async def set_default_card(
+def set_default_card(
     payload: SetDefaultCardPayload,
     billing_profile_service: BillingProfileService = Depends(get_billing_profile_service),
 ):
@@ -431,12 +435,12 @@ async def set_default_card(
 
 
 @router.get("/details")
-async def get_billing_details(
+def get_billing_details(
     billing_service: BillingService = Depends(get_billing_service),
 ):
-    return await billing_service.get_billing_details()
+    return billing_service.get_billing_details()
 
 
 @router.get("/invoices")
-async def billing_invoice_history(before: str | None = None, billing_service: BillingService = Depends(get_billing_service)):
-    return await billing_service.invoice_history(before)
+def billing_invoice_history(before: str | None = None, billing_service: BillingService = Depends(get_billing_service)):
+    return billing_service.invoice_history(before)

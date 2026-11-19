@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.core.security import require_admin
+from app.core.enums import ShiftCompletionStatus
+from app.core.exceptions import AppError
 from app.schemas.shift import (
     ShiftReplacementSchema,
     ReplacementAvailabilityResponse,
@@ -50,8 +52,8 @@ def overtime_request(notification_id: UUID, overtime_service=Depends(get_overtim
 
 
 @router.post("/approve-overtime", response_model=ShiftMasterResponse)
-async def approve_overtime(payload: OvertimeApproveSchema, overtime_service=Depends(get_overtime_service)):
-    return await overtime_service.approve(payload)
+def approve_overtime(payload: OvertimeApproveSchema, overtime_service=Depends(get_overtime_service)):
+    return overtime_service.approve(payload)
 
 
 @router.post("/reject-overtime")
@@ -60,148 +62,154 @@ def reject_overtime(payload: OvertimeRejectSchema, overtime_service=Depends(get_
 
 
 @router.post("", response_model=ShiftMasterResponse)
-async def create_shift(
+def create_shift(
     payload: ShiftCreateSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.create_shift(payload)
+    return shift_service.create_shift(payload)
 
 
 # ─────────────────────────────────────────
 # 2. Get occurrence counts by status (includes cancelled)
 # ─────────────────────────────────────────
 @router.get("/stats", response_model=ShiftStatsResponse)
-async def get_shift_stats(
+def get_shift_stats(
     from_date: date = Query(..., description="Start of date range (YYYY-MM-DD)"),
-    to_date: date = Query(..., description="End of date range (YYYY-MM-DD)"),
-    worker_id: str | None = Query(default=None),
-    client_id: str | None = Query(default=None),
+    to_date: date = Query(..., description="Inclusive end date (YYYY-MM-DD); up to 366 days including the start date"),
+    worker_id: UUID | None = Query(default=None),
+    client_id: UUID | None = Query(default=None),
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.get_stats(from_date, to_date, worker_id, client_id)
+    return shift_service.get_stats(from_date, to_date, worker_id, client_id)
 
 
 # ─────────────────────────────────────────
 # 2b. Care metrics — scheduled vs delivered, per service
 # ─────────────────────────────────────────
 @router.get("/care-metrics", response_model=CareMetricsResponse)
-async def get_care_metrics(
+def get_care_metrics(
     from_date: date = Query(..., description="Start of date range (YYYY-MM-DD)"),
-    to_date: date = Query(..., description="End of date range (YYYY-MM-DD)"),
-    worker_id: str | None = Query(default=None),
-    client_id: str | None = Query(default=None),
+    to_date: date = Query(..., description="Inclusive end date (YYYY-MM-DD); up to 366 days including the start date"),
+    worker_id: UUID | None = Query(default=None),
+    client_id: UUID | None = Query(default=None),
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.get_care_metrics(from_date, to_date, worker_id, client_id)
+    return shift_service.get_care_metrics(from_date, to_date, worker_id, client_id)
 
 
 # ─────────────────────────────────────────
 # 3. Get expanded occurrences for a date range
 # ─────────────────────────────────────────
 @router.get("", response_model=list[ShiftOccurrenceResponse])
-async def get_shifts(
+def get_shifts(
     from_date: date = Query(..., description="Start of date range (YYYY-MM-DD)"),
-    to_date: date = Query(..., description="End of date range (YYYY-MM-DD)"),
-    worker_id: str | None = Query(default=None),
-    client_id: str | None = Query(default=None),
+    to_date: date = Query(..., description="Inclusive end date (YYYY-MM-DD); up to 366 days including the start date"),
+    worker_id: UUID | None = Query(default=None),
+    client_id: UUID | None = Query(default=None),
     completion_statuses: str | None = Query(default=None, description="Comma-separated statuses to include, e.g. completed,no_show,cancelled"),
     calendar_window: bool = Query(default=False, description="Include visits overlapping the range by effective time, preserving original occurrence dates"),
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    parsed_statuses = [s.strip() for s in completion_statuses.split(",")] if completion_statuses else None
-    return await shift_service.get_shifts(from_date, to_date, worker_id, client_id, parsed_statuses, calendar_window=calendar_window)
+    parsed_statuses = None
+    if completion_statuses:
+        try:
+            parsed_statuses = [ShiftCompletionStatus(value.strip()) for value in completion_statuses.split(",")]
+        except ValueError:
+            choices = ", ".join(status.value for status in ShiftCompletionStatus)
+            raise AppError(422, "INVALID_COMPLETION_STATUS", f"Choose completion statuses from {choices}.") from None
+    return shift_service.get_shifts(from_date, to_date, worker_id, client_id, parsed_statuses, calendar_window=calendar_window)
 
 
 # ─────────────────────────────────────────
 # 4. Get a single master shift record
 # ─────────────────────────────────────────
 @router.get("/{shift_id}", response_model=ShiftMasterResponse)
-async def get_shift(
-    shift_id: str,
+def get_shift(
+    shift_id: UUID,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.get_shift(shift_id)
+    return shift_service.get_shift(shift_id)
 
 
 # ─────────────────────────────────────────
 # 5. Update master shift
 # ─────────────────────────────────────────
 @router.patch("/{shift_id}", response_model=ShiftMasterResponse)
-async def update_shift(
-    shift_id: str,
+def update_shift(
+    shift_id: UUID,
     payload: ShiftUpdateSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.update_shift(shift_id, payload)
+    return shift_service.update_shift(shift_id, payload)
 
 
 # ─────────────────────────────────────────
 # 6. Cancel entire shift schedule
 # ─────────────────────────────────────────
 @router.post("/{shift_id}/cancel")
-async def cancel_shift(
-    shift_id: str,
+def cancel_shift(
+    shift_id: UUID,
     payload: ShiftCancelSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.cancel_shift(shift_id, payload)
+    return shift_service.cancel_shift(shift_id, payload)
 
 
 # ─────────────────────────────────────────
 # 7. Create a modification for a specific occurrence
 # ─────────────────────────────────────────
 @router.post("/{shift_id}/modifications")
-async def create_modification(
-    shift_id: str,
+def create_modification(
+    shift_id: UUID,
     payload: ShiftModificationCreateSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.create_modification(shift_id, payload)
+    return shift_service.create_modification(shift_id, payload)
 
 
 # ─────────────────────────────────────────
 # 8. Update an existing modification
 # ─────────────────────────────────────────
 @router.patch("/{shift_id}/modifications/{original_date}")
-async def update_modification(
-    shift_id: str,
+def update_modification(
+    shift_id: UUID,
     original_date: date,
     payload: ShiftModificationUpdateSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.update_modification(shift_id, original_date, payload)
+    return shift_service.update_modification(shift_id, original_date, payload)
 
 
 # ─────────────────────────────────────────
 # 9. Cancel this occurrence and all following
 # ─────────────────────────────────────────
 @router.post("/{shift_id}/cancel-from")
-async def cancel_from_date(
-    shift_id: str,
+def cancel_from_date(
+    shift_id: UUID,
     payload: ShiftCancelFromSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.cancel_from_date(shift_id, payload)
+    return shift_service.cancel_from_date(shift_id, payload)
 
 
 # ─────────────────────────────────────────
 # 10. Edit this occurrence and all following (splits the series)
 # ─────────────────────────────────────────
 @router.post("/{shift_id}/edit-from")
-async def edit_from_date(
-    shift_id: str,
+def edit_from_date(
+    shift_id: UUID,
     payload: ShiftEditFromSchema,
     shift_service: ShiftService = Depends(get_shift_service),
 ):
-    return await shift_service.edit_from_date(shift_id, payload)
+    return shift_service.edit_from_date(shift_id, payload)
 
 
 
 
 @router.post("/{shift_id}/occurrences/{day}/replacement")
-async def replace_dropped_visit(shift_id: UUID, day: date, payload: ShiftReplacementSchema,
+def replace_dropped_visit(shift_id: UUID, day: date, payload: ShiftReplacementSchema,
                                 shift_service: ShiftService = Depends(get_shift_service)):
-    return await shift_service.replace_dropped_visit(shift_id, day, payload)
+    return shift_service.replace_dropped_visit(shift_id, day, payload)
 
 
 @router.get("/{shift_id}/occurrences/{day}/replacement-availability", response_model=ReplacementAvailabilityResponse)

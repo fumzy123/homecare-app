@@ -70,10 +70,10 @@ def update_my_availability(
 # 3. Get own stats (hours this week, streaks)
 # ─────────────────────────────────────────
 @router.get("/stats", response_model=WorkerStatsResponse)
-async def get_my_stats(
+def get_my_stats(
     shift_service: ShiftService = Depends(get_worker_shift_service),
 ):
-    return await shift_service.get_worker_stats(str(shift_service.current_employment_id))
+    return shift_service.get_worker_stats(shift_service.current_employment_id)
 
 
 # ─────────────────────────────────────────
@@ -88,7 +88,7 @@ def get_my_credentials(worker_profile_service: WorkerProfileService = Depends(ge
 # 6. Get own notifications
 # ─────────────────────────────────────────
 @router.get("/notifications", response_model=NotificationListResponse)
-async def get_my_notifications(
+def get_my_notifications(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -102,7 +102,7 @@ async def get_my_notifications(
 # 7. Mark own notification as read
 # ─────────────────────────────────────────
 @router.patch("/notifications/{notification_id}/read")
-async def mark_my_notification_read(
+def mark_my_notification_read(
     notification_id: UUID,
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -118,7 +118,7 @@ async def mark_my_notification_read(
 # 8. Get a single placement (worker view — includes has_interest)
 # ─────────────────────────────────────────
 @router.get("/placements/{placement_id}", response_model=WorkerPlacementResponse)
-async def get_my_placement(
+def get_my_placement(
     placement_id: UUID,
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),

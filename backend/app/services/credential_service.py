@@ -109,11 +109,11 @@ class CredentialService:
             raise AppError(status_code=500, code="STORAGE_ERROR", message="Could not generate preview URL")
         return signed_url
 
-    async def upload_document(self, member_id: UUID, document_type: ComplianceDocumentType, file: UploadFile):
+    def upload_document(self, member_id: UUID, document_type: ComplianceDocumentType, file: UploadFile):
         employment = self._assert_member_in_org(member_id)
         ext = Path(file.filename).suffix if file.filename else ''
         storage_path = f"{employment.person_id}/{document_type.value}{ext}"
-        file_bytes = await file.read()
+        file_bytes = file.file.read()
         storage = get_supabase_client().storage.from_(COMPLIANCE_BUCKET)
         storage.upload(
             path=storage_path,

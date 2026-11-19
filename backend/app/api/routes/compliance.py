@@ -17,7 +17,7 @@ def get_credential_service(
 
 
 @router.get("/expiring", response_model=list[ExpiringCredentialResponse])
-async def get_expiring_credentials(
+def get_expiring_credentials(
     within_days: int = Query(default=30, ge=1, le=365),
     credential_service: CredentialService = Depends(get_credential_service),
 ):

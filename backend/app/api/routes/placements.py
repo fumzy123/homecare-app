@@ -45,7 +45,7 @@ def get_placement_worker_service(
 # 1. Create a placement (post a client as available)
 # ─────────────────────────────────────────
 @router.post("", response_model=PlacementDetailResponse)
-async def create_placement(
+def create_placement(
     payload: PlacementCreateSchema,
     service: PlacementService = Depends(get_placement_service),
 ):
@@ -56,7 +56,7 @@ async def create_placement(
 # 2. List placements for this org
 # ─────────────────────────────────────────
 @router.get("", response_model=list[PlacementResponse])
-async def list_placements(
+def list_placements(
     status: PlacementStatus | None = Query(default=None),
     service: PlacementService = Depends(get_placement_service),
 ):
@@ -67,7 +67,7 @@ async def list_placements(
 # 3. Get a single placement with interest list
 # ─────────────────────────────────────────
 @router.get("/{placement_id}", response_model=PlacementDetailResponse)
-async def get_placement(
+def get_placement(
     placement_id: UUID,
     service: PlacementService = Depends(get_placement_service),
 ):
@@ -78,7 +78,7 @@ async def get_placement(
 # 4. Fill a placement — select a worker
 # ─────────────────────────────────────────
 @router.post("/{placement_id}/fill", response_model=PlacementDetailResponse)
-async def fill_placement(
+def fill_placement(
     placement_id: UUID,
     payload: PlacementFillSchema,
     service: PlacementService = Depends(get_placement_service),
@@ -102,7 +102,7 @@ def assign_worker(placement_id: UUID, payload: PlacementFillSchema,
 # 5. Close a placement without filling it
 # ─────────────────────────────────────────
 @router.post("/{placement_id}/close", response_model=PlacementDetailResponse)
-async def close_placement(
+def close_placement(
     placement_id: UUID,
     payload: PlacementCloseSchema,
     service: PlacementService = Depends(get_placement_service),
@@ -114,7 +114,7 @@ async def close_placement(
 # 6. Express interest (worker)
 # ─────────────────────────────────────────
 @router.post("/{placement_id}/interest", status_code=204)
-async def express_interest(
+def express_interest(
     placement_id: UUID,
     payload: PlacementInterestSchema,
     service: PlacementService = Depends(get_placement_worker_service),
@@ -126,7 +126,7 @@ async def express_interest(
 # 7. Withdraw interest (worker)
 # ─────────────────────────────────────────
 @router.delete("/{placement_id}/interest", status_code=204)
-async def withdraw_interest(
+def withdraw_interest(
     placement_id: UUID,
     service: PlacementService = Depends(get_placement_worker_service),
 ):

@@ -159,7 +159,6 @@ def test_stale_review_and_documented_visit_protection(visits):
 
 
 def test_cover_preserves_original_recurring_worker_and_blocks_double_approval(visits, monkeypatch):
-    import asyncio
     from app.services.shift_service import ShiftService
     from app.services.billing_cutoff_service import BillingCutoffService
     from app.schemas.shift import ShiftReplacementSchema
@@ -176,7 +175,7 @@ def test_cover_preserves_original_recurring_worker_and_blocks_double_approval(vi
     request.review_token = service.review_leave(worker.id, request)['review_token']
     service.create_leave_record(worker.id, request)
     args = ShiftReplacementSchema(worker_id=cover.id, confirm_arranged=True)
-    result = asyncio.run(ShiftService(db, user).replace_dropped_visit(shift.id, request.start_date, args))
+    result = ShiftService(db, user).replace_dropped_visit(shift.id, request.start_date, args)
     db.expire_all()
     mod = shift.modifications[0]
     assert str(mod.replacement_shift_id) == result['replacement_shift_id']
@@ -195,16 +194,15 @@ def test_cover_preserves_original_recurring_worker_and_blocks_double_approval(vi
     original = ShiftService._build_occurrence_response(shift, request.start_date, mod)
     assert original.absence_kind == 'recorded_leave'
     # Read projection works when filtering to the replacement worker only.
-    listed = asyncio.run(ShiftService(db, user).get_shifts(request.start_date, request.end_date, worker_id=cover.id))
+    listed = ShiftService(db, user).get_shifts(request.start_date, request.end_date, worker_id=cover.id)
     assert len(listed) == 1 and listed[0].replacement_for.worker.id == worker.id
 
     with pytest.raises(AppError):
-        asyncio.run(ShiftService(db, user).replace_dropped_visit(shift.id, request.start_date, args))
+        ShiftService(db, user).replace_dropped_visit(shift.id, request.start_date, args)
     assert db.query(Shift).count() == 2
 
 
 def test_leave_blocks_scheduling_and_replacement_with_absent_worker(visits, monkeypatch):
-    import asyncio
     from app.domain.scheduling import SchedulingChecker
     from app.services.shift_service import ShiftService
     from app.services.billing_cutoff_service import BillingCutoffService
@@ -216,8 +214,8 @@ def test_leave_blocks_scheduling_and_replacement_with_absent_worker(visits, monk
     service.create_leave_record(worker.id, request)
     assert SchedulingChecker(db, worker.org_id).find_conflicts(worker.id, [(request.start_date, shift.start_time, shift.end_time)])
     with pytest.raises(AppError):
-        asyncio.run(ShiftService(db, user).replace_dropped_visit(shift.id, request.start_date,
-            ShiftReplacementSchema(worker_id=worker.id, confirm_arranged=True)))
+        ShiftService(db, user).replace_dropped_visit(shift.id, request.start_date,
+            ShiftReplacementSchema(worker_id=worker.id, confirm_arranged=True))
     db.expire_all()
     assert shift.modifications[0].completion_status.value == 'dropped'
 

@@ -233,11 +233,10 @@ def shift_service(s):
 
 
 def create_visit(s, service, commit=True):
-    import asyncio
     from app.schemas.shift import ShiftCreateSchema
-    return asyncio.run(service.create_shift(ShiftCreateSchema(
+    return service.create_shift(ShiftCreateSchema(
         client_id=uuid4(), worker_id=s.worker.id,
-        start_time=datetime(2090, 1, 2, 9), end_time=datetime(2090, 1, 2, 11)), commit=commit))
+        start_time=datetime(2090, 1, 2, 9), end_time=datetime(2090, 1, 2, 11)), commit=commit)
 
 
 def test_real_shift_creation_and_outbox_share_transaction(setup):
@@ -254,18 +253,17 @@ def test_real_shift_creation_and_outbox_share_transaction(setup):
 
 @pytest.mark.parametrize('action,kind', [('edit', 'shift_updated'), ('cancel', 'shift_cancelled'), ('occurrence', 'shift_cancelled')])
 def test_saved_schedule_changes_create_correct_worker_delivery(setup, action, kind):
-    import asyncio
     from app.schemas.shift import ShiftUpdateSchema, ShiftCancelSchema, ShiftModificationCreateSchema
     s = setup
     service = shift_service(s)
     shift = create_visit(s, service)
     if action == 'edit':
-        asyncio.run(service.update_shift(shift.id, ShiftUpdateSchema(notes='Private patient detail')))
+        service.update_shift(shift.id, ShiftUpdateSchema(notes='Private patient detail'))
     elif action == 'cancel':
-        asyncio.run(service.cancel_shift(shift.id, ShiftCancelSchema()))
+        service.cancel_shift(shift.id, ShiftCancelSchema())
     else:
-        asyncio.run(service.create_modification(shift.id, ShiftModificationCreateSchema(
-            original_date=shift.start_time.date(), completion_status='cancelled')))
+        service.create_modification(shift.id, ShiftModificationCreateSchema(
+            original_date=shift.start_time.date(), completion_status='cancelled'))
     deliveries = s.db.query(PushDelivery).all()
     assert sorted(d.kind for d in deliveries) == sorted(['shift_assigned', kind])
     assert all(d.worker_id == s.worker.id for d in deliveries)
@@ -273,7 +271,6 @@ def test_saved_schedule_changes_create_correct_worker_delivery(setup, action, ki
 
 
 def test_failed_schedule_save_never_notifies(setup):
-    import asyncio
     from app.schemas.shift import ShiftUpdateSchema
     from app.core.exceptions import AppError
     s = setup
@@ -281,7 +278,7 @@ def test_failed_schedule_save_never_notifies(setup):
     shift = create_visit(s, service)
     service._enforce_scheduling_rules.side_effect = AppError(409, 'CONFLICT', 'Conflict')
     with pytest.raises(AppError):
-        asyncio.run(service.update_shift(shift.id, ShiftUpdateSchema(start_time=datetime(2090, 1, 2, 10))))
+        service.update_shift(shift.id, ShiftUpdateSchema(start_time=datetime(2090, 1, 2, 10)))
     assert s.db.query(Notification).count() == 1
     assert s.db.query(PushDelivery).count() == 1
     assert shift.start_time == datetime(2090, 1, 2, 9)

@@ -1,3 +1,4 @@
+from uuid import UUID
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import List
@@ -42,18 +43,18 @@ def get_worker_availability_service(
 # 1. Accept an invite — create org member
 # ─────────────────────────────────────────
 @router.post("", response_model=OrgMemberResponse)
-async def create_member(
+def create_member(
     payload: AcceptInvitationSchema,
     org_member_service: OrgMemberService = Depends(get_org_org_member_service),
 ):
-    return await org_member_service.create_member(payload)
+    return org_member_service.create_member(payload)
 
 
 # ─────────────────────────────────────────
 # 2. Get current user's own profile (/me must be before /{member_id})
 # ─────────────────────────────────────────
 @router.get("/me", response_model=OrgMemberResponse)
-async def get_me(
+def get_me(
     current_user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
@@ -67,7 +68,7 @@ async def get_me(
 # 2b. Workers available for a time block (matching) — must precede /{member_id}
 # ─────────────────────────────────────────
 @router.get("/available", response_model=List[str])
-async def get_available_members(
+def get_available_members(
     day: WeekDay = Query(..., description="Weekday code, e.g. MO"),
     start: time = Query(..., description="Block start (HH:MM)"),
     end: time = Query(..., description="Block end (HH:MM)"),
@@ -81,62 +82,62 @@ async def get_available_members(
 # 3. List all members — optional ?role= filter
 # ─────────────────────────────────────────
 @router.get("", response_model=List[OrgMemberResponse])
-async def get_all_members(
+def get_all_members(
     role: OrgMemberRole | None = Query(default=None, description="Filter by role"),
     org_member_service: OrgMemberService = Depends(get_org_member_admin_service),
 ):
-    return await org_member_service.get_all_members(role)
+    return org_member_service.get_all_members(role)
 
 
 # ─────────────────────────────────────────
 # 3. Get a single member
 # ─────────────────────────────────────────
 @router.get("/{member_id}", response_model=OrgMemberResponse)
-async def get_member(
-    member_id: str,
+def get_member(
+    member_id: UUID,
     org_member_service: OrgMemberService = Depends(get_org_member_admin_service),
 ):
-    return await org_member_service.get_member(member_id)
+    return org_member_service.get_member(member_id)
 
 
 # ─────────────────────────────────────────
 # 4. Admin updates any member in their org
 # ─────────────────────────────────────────
 @router.patch("/{member_id}", response_model=OrgMemberResponse)
-async def update_member(
-    member_id: str,
+def update_member(
+    member_id: UUID,
     payload: OrgMemberUpdateSchema,
     org_member_service: OrgMemberService = Depends(get_org_member_admin_service),
 ):
-    return await org_member_service.update_member(member_id, payload)
+    return org_member_service.update_member(member_id, payload)
 
 
 # ─────────────────────────────────────────
 # 5. Member updates their own profile
 # ─────────────────────────────────────────
 @router.patch("/{member_id}/self", response_model=OrgMemberResponse)
-async def update_self(
-    member_id: str,
+def update_self(
+    member_id: UUID,
     payload: OrgMemberSelfUpdateSchema,
     org_member_service: OrgMemberService = Depends(get_org_org_member_service),
 ):
-    return await org_member_service.update_self(member_id, payload)
+    return org_member_service.update_self(member_id, payload)
 
 
 # ─────────────────────────────────────────
 # 5b. Worker availability (interval blocks) — read + replace
 # ─────────────────────────────────────────
 @router.get("/{member_id}/availability", response_model=List[AvailabilityEntryResponse])
-async def get_member_availability(
-    member_id: str,
+def get_member_availability(
+    member_id: UUID,
     svc: WorkerAvailabilityService = Depends(get_worker_availability_service),
 ):
     return svc.get_for_member(member_id)
 
 
 @router.put("/{member_id}/availability", response_model=List[AvailabilityEntryResponse])
-async def put_member_availability(
-    member_id: str,
+def put_member_availability(
+    member_id: UUID,
     payload: AvailabilityPutSchema,
     svc: WorkerAvailabilityService = Depends(get_worker_availability_service),
 ):
@@ -147,8 +148,8 @@ async def put_member_availability(
 # 6. Soft delete a member (admin only)
 # ─────────────────────────────────────────
 @router.delete("/{member_id}", status_code=204)
-async def delete_member(
-    member_id: str,
+def delete_member(
+    member_id: UUID,
     org_member_service: OrgMemberService = Depends(get_org_member_admin_service),
 ):
-    return await org_member_service.delete_member(member_id)
+    return org_member_service.delete_member(member_id)

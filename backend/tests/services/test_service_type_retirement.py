@@ -1,7 +1,6 @@
-import asyncio
 from datetime import date, datetime, time
 from types import SimpleNamespace as NS
-from unittest.mock import AsyncMock
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -51,13 +50,13 @@ def test_old_shift_clients_can_send_classification_but_it_is_not_saved():
 
 def test_care_metrics_keep_totals_without_classifications():
     service = ShiftService.__new__(ShiftService)
-    service.get_shifts = AsyncMock(return_value=[
+    service.get_shifts = Mock(return_value=[
         NS(start_time=datetime(2030, 1, 7, 9), end_time=datetime(2030, 1, 7, 11),
            completion_status=ShiftCompletionStatus.completed),
         NS(start_time=datetime(2030, 1, 8, 9), end_time=datetime(2030, 1, 8, 12),
            completion_status=ShiftCompletionStatus.scheduled),
     ])
-    result = asyncio.run(service.get_care_metrics(date(2030, 1, 7), date(2030, 1, 13)))
+    result = service.get_care_metrics(date(2030, 1, 7), date(2030, 1, 13))
     assert CareMetricsResponse.model_validate(result).model_dump() == {
         'scheduled_shifts': 2, 'scheduled_hours': 5,
         'delivered_shifts': 1, 'delivered_hours': 2,

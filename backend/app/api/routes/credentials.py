@@ -19,7 +19,7 @@ def get_credential_service(
 
 
 @router.get("", response_model=list[CredentialResponse])
-async def list_credentials(
+def list_credentials(
     member_id: UUID,
     credential_service: CredentialService = Depends(get_credential_service),
 ):
@@ -27,7 +27,7 @@ async def list_credentials(
 
 
 @router.post("", response_model=CredentialResponse, status_code=201)
-async def create_credential(
+def create_credential(
     member_id: UUID,
     payload: CredentialCreateSchema,
     credential_service: CredentialService = Depends(get_credential_service),
@@ -36,7 +36,7 @@ async def create_credential(
 
 
 @router.patch("/{credential_id}", response_model=CredentialResponse)
-async def update_credential(
+def update_credential(
     member_id: UUID,
     credential_id: UUID,
     payload: CredentialUpdateSchema,
@@ -46,7 +46,7 @@ async def update_credential(
 
 
 @router.get("/{document_type}/preview-url", response_model=CredentialPreviewUrlResponse)
-async def get_credential_preview_url(
+def get_credential_preview_url(
     member_id: UUID,
     document_type: ComplianceDocumentType,
     credential_service: CredentialService = Depends(get_credential_service),
@@ -56,7 +56,7 @@ async def get_credential_preview_url(
 
 
 @router.patch("/{document_type}/verify", response_model=CredentialResponse)
-async def verify_credential(
+def verify_credential(
     member_id: UUID,
     document_type: ComplianceDocumentType,
     payload: CredentialVerifySchema,
@@ -66,17 +66,17 @@ async def verify_credential(
 
 
 @router.post("/{document_type}/upload", response_model=CredentialResponse)
-async def upload_credential_document(
+def upload_credential_document(
     member_id: UUID,
     document_type: ComplianceDocumentType,
     file: UploadFile = File(...),
     credential_service: CredentialService = Depends(get_credential_service),
 ):
-    return await credential_service.upload_document(member_id, document_type, file)
+    return credential_service.upload_document(member_id, document_type, file)
 
 
 @router.delete("/{credential_id}", status_code=204)
-async def delete_credential(
+def delete_credential(
     member_id: UUID,
     credential_id: UUID,
     credential_service: CredentialService = Depends(get_credential_service),

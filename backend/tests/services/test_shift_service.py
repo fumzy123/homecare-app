@@ -1,4 +1,3 @@
-import asyncio
 from datetime import date, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -56,12 +55,12 @@ def test_create_shift_rejects_client_outside_authenticated_org():
     )
 
     with pytest.raises(AppError) as exc_info:
-        asyncio.run(service.create_shift(ShiftCreateSchema(
+        service.create_shift(ShiftCreateSchema(
             client_id=foreign_client_id,
             worker_id=worker_id,
             start_time=datetime(2026, 8, 10, 9, 0),
             end_time=datetime(2026, 8, 10, 11, 0),
-        )))
+        ))
 
     assert exc_info.value.status_code == 404
     assert exc_info.value.code == "NOT_FOUND"
@@ -91,12 +90,12 @@ def test_create_shift_rejects_worker_outside_authenticated_org():
     )
 
     with pytest.raises(AppError) as exc_info:
-        asyncio.run(service.create_shift(ShiftCreateSchema(
+        service.create_shift(ShiftCreateSchema(
             client_id=client_id,
             worker_id=worker_id,
             start_time=datetime(2026, 8, 10, 9, 0),
             end_time=datetime(2026, 8, 10, 11, 0),
-        )))
+        ))
 
     assert exc_info.value.status_code == 404
     assert exc_info.value.code == "NOT_FOUND"
@@ -120,10 +119,10 @@ def test_master_shift_rejects_cross_tenant_client_reassignment():
     )
 
     with pytest.raises(AppError) as exc_info:
-        asyncio.run(service.update_shift(
+        service.update_shift(
             str(shift.id),
             ShiftUpdateSchema(client_id=foreign_client_id),
-        ))
+        )
 
     assert exc_info.value.status_code == 404
     service.client_repo.get_active_client.assert_called_once_with(
@@ -146,13 +145,13 @@ def test_edit_from_date_rejects_cross_tenant_worker_reassignment():
     )
 
     with pytest.raises(AppError) as exc_info:
-        asyncio.run(service.edit_from_date(
+        service.edit_from_date(
             str(shift.id),
             ShiftEditFromSchema(
                 occurrence_date=shift.start_time.date(),
                 worker_id=foreign_worker_id,
             ),
-        ))
+        )
 
     assert exc_info.value.status_code == 404
     service.employment_repo.get_active_by_id_and_org.assert_called_once_with(
@@ -220,13 +219,13 @@ def test_master_shift_time_edit_is_checked_and_excludes_itself():
     }]
 
     with pytest.raises(AppError) as exc_info:
-        asyncio.run(service.update_shift(
+        service.update_shift(
             str(shift.id),
             ShiftUpdateSchema(
                 start_time=datetime(2026, 8, 10, 10, 0),
                 end_time=datetime(2026, 8, 10, 12, 0),
             ),
-        ))
+        )
 
     assert exc_info.value.code == "WORKER_ALREADY_SCHEDULED_AT_THIS_TIME_BLOCK"
     _, kwargs = service.checker.find_conflicts.call_args
@@ -239,10 +238,10 @@ def test_master_shift_notes_only_edit_does_not_recheck_schedule():
     shift = _shift()
     service.shift_repo.get_active_shift.return_value = shift
 
-    asyncio.run(service.update_shift(
+    service.update_shift(
         str(shift.id),
         ShiftUpdateSchema(notes="Updated visit instructions"),
-    ))
+    )
 
     assert shift.notes == "Updated visit instructions"
     service.checker.find_conflicts.assert_not_called()
@@ -256,13 +255,13 @@ def test_master_shift_manager_override_marks_overtime_approved():
     service.shift_repo.get_active_shift.return_value = shift
     service.checker.find_conflicts.return_value = []
 
-    asyncio.run(service.update_shift(
+    service.update_shift(
         str(shift.id),
         ShiftUpdateSchema(
             end_time=datetime(2026, 8, 10, 13, 0),
             override_hours_check=True,
         ),
-    ))
+    )
 
     assert shift.end_time == datetime(2026, 8, 10, 13, 0)
     assert shift.overtime_approved is True
@@ -281,13 +280,13 @@ def test_master_recurring_edit_checks_every_proposed_occurrence():
     service.checker.find_conflicts.return_value = []
     service.checker.find_hours_violations.return_value = ([], [])
 
-    asyncio.run(service.update_shift(
+    service.update_shift(
         str(shift.id),
         ShiftUpdateSchema(
             start_time=datetime(2026, 8, 10, 10, 0),
             end_time=datetime(2026, 8, 10, 12, 0),
         ),
-    ))
+    )
 
     _, kwargs = service.checker.find_conflicts.call_args
     proposed = kwargs["proposed_time_blocks"]

@@ -227,7 +227,7 @@ class OvertimeService:
             {"kind": "overtime", "record_id": str(notice.id)},
         )
 
-    async def approve(self, payload):
+    def approve(self, payload):
         try:
             request = self._pending(payload.notification_id)
             p = request.details
@@ -263,11 +263,11 @@ class OvertimeService:
                     **{**p["changes"], "override_hours_check": True}
                 )
                 if p["edit_scope"] == "this":
-                    await service.create_modification(shift.id, changes, commit=False)
+                    service.create_modification(shift.id, changes, commit=False)
                 elif p["edit_scope"] == "following":
-                    await service.edit_from_date(shift.id, changes, commit=False)
+                    service.edit_from_date(shift.id, changes, commit=False)
                 else:
-                    await service.update_shift(shift.id, changes, commit=False)
+                    service.update_shift(shift.id, changes, commit=False)
                 request.shift_id = shift.id
                 self._decide(request, "approved")
                 self.db.commit()
@@ -284,7 +284,7 @@ class OvertimeService:
             )
             if payload.is_recurring is False:
                 recurrence = None
-            shift = await ShiftService(self.db, self.current_user).create_shift(
+            shift = ShiftService(self.db, self.current_user).create_shift(
                 ShiftCreateSchema(
                     worker_id=request.worker_id,
                     client_id=p["client_id"],

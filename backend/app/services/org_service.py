@@ -45,7 +45,7 @@ class OrgService:
     # ─────────────────────────────────────────
     # 1. Register a new organization + owner
     # ─────────────────────────────────────────
-    async def register_organization(self, payload: RegisterOrganizationSchema):
+    def register_organization(self, payload: RegisterOrganizationSchema):
         if not self.current_user.email_confirmed_at:
             raise AppError(status_code=403, code="EMAIL_NOT_CONFIRMED", message="Confirm your email before registering an organization")
         existing_person = self.person_repo.get_by_supabase_user_id(self.current_user.id)
@@ -128,7 +128,7 @@ class OrgService:
     # ─────────────────────────────────────────
     # 2. Get the current user's organization
     # ─────────────────────────────────────────
-    async def get_organization(self):
+    def get_organization(self):
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:
@@ -143,7 +143,7 @@ class OrgService:
     # ─────────────────────────────────────────
     # 3. Update organization (owner only)
     # ─────────────────────────────────────────
-    async def update_organization(self, payload: OrganizationUpdateSchema):
+    def update_organization(self, payload: OrganizationUpdateSchema):
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:
@@ -166,7 +166,7 @@ class OrgService:
     # ─────────────────────────────────────────
     # 4. Delete organization (owner only)
     # ─────────────────────────────────────────
-    async def delete_organization(self):
+    def delete_organization(self):
         try:
             org = self.org_repo.get_by_id(self.org_id)
             if not org:

@@ -22,14 +22,14 @@ def get_notification_service(
 
 
 @router.get("", response_model=NotificationListResponse)
-async def list_notifications(
+def list_notifications(
     notification_service: NotificationService = Depends(get_notification_service),
 ):
     return notification_service.list_for_current_admin()
 
 
 @router.patch("/{notification_id}/read")
-async def mark_notification_read(
+def mark_notification_read(
     notification_id: UUID,
     notification_service: NotificationService = Depends(get_notification_service),
 ):
@@ -38,7 +38,7 @@ async def mark_notification_read(
 
 
 @router.patch("/{notification_id}/resolve")
-async def resolve_notification(
+def resolve_notification(
     notification_id: UUID,
     notification_service: NotificationService = Depends(get_notification_service),
 ):

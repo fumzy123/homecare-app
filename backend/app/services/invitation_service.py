@@ -44,7 +44,7 @@ class InvitationService:
         self.current_employment_id = current_employment.id
         self.supabase = get_supabase_client()
 
-    async def create_invitation(self, payload: CreateInvitationSchema):
+    def create_invitation(self, payload: CreateInvitationSchema):
         try:
             if payload.email.lower() == self.current_user.email.lower():
                 raise AppError(
@@ -78,7 +78,7 @@ class InvitationService:
                         code="INVITE_ALREADY_SENT",
                         message=f"A pending invite already exists for {payload.email}",
                     )
-                return await self._send_and_refresh(existing, org_name)
+                return self._send_and_refresh(existing, org_name)
 
             # Re-hire: a returning worker still has a Person row (kept on
             # termination) bound to a now-banned auth user. invite_user_by_email
@@ -126,7 +126,7 @@ class InvitationService:
             self.db.rollback()
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
 
-    async def list_invitations(self):
+    def list_invitations(self):
         try:
             return [_to_response(inv) for inv in self.invitation_repo.list_by_org(self.org_id)]
         except AppError:
@@ -134,7 +134,7 @@ class InvitationService:
         except Exception as e:
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
 
-    async def resend_invitation(self, invitation_id: str):
+    def resend_invitation(self, invitation_id: uuid.UUID):
         try:
             # Only pending invites exist in the table (accepted ones are deleted),
             # so any row found here is resendable.
@@ -142,7 +142,7 @@ class InvitationService:
 
             org = self.invitation_repo.get_org_by_id(self.org_id)
             org_name = org.name if org else ""
-            return await self._send_and_refresh(invitation, org_name)
+            return self._send_and_refresh(invitation, org_name)
 
         except AppError:
             self.db.rollback()
@@ -151,7 +151,7 @@ class InvitationService:
             self.db.rollback()
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
 
-    async def revoke_invitation(self, invitation_id: str):
+    def revoke_invitation(self, invitation_id: uuid.UUID):
         try:
             invitation = self.invitation_repo.get_by_id_and_org(invitation_id, self.org_id)
             supabase_user_id = invitation.supabase_user_id
@@ -188,7 +188,7 @@ class InvitationService:
             pass
         person.supabase_user_id = None  # rebound to the new auth user on accept
 
-    async def _send_and_refresh(self, invitation: Invitation, org_name: str):
+    def _send_and_refresh(self, invitation: Invitation, org_name: str):
         if invitation.supabase_user_id:
             try:
                 self.supabase.auth.admin.delete_user(str(invitation.supabase_user_id))

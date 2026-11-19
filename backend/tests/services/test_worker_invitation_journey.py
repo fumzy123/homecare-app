@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -36,7 +35,7 @@ payload = AcceptInvitationSchema(first_name=" Sarah ", last_name=" Worker ")
 def test_acceptance_uses_saved_invitation_not_editable_metadata():
     service, invitation = setup_service()
     with patch('app.services.org_member_service.BillingAccessService'), patch('app.db.supabase.get_supabase_client'), patch('app.services.org_member_service._flat_response', return_value={}):
-        asyncio.run(service.create_member(payload))
+        service.create_member(payload)
     service.invitation_repo.get_pending_for_identity.assert_called_once_with(
         service.current_user.id, service.current_user.email, lock=True,
     )
@@ -57,7 +56,7 @@ def test_missing_or_expired_invitation_cannot_create_membership(expired):
     else:
         service.invitation_repo.get_pending_for_identity.return_value = None
     with pytest.raises(AppError) as error:
-        asyncio.run(service.create_member(payload))
+        service.create_member(payload)
     assert error.value.code == ('INVITATION_EXPIRED' if expired else 'INVITATION_NOT_FOUND')
     service.employment_repo.add.assert_not_called()
     service.db.commit.assert_not_called()
@@ -69,7 +68,7 @@ def test_acceptance_retry_returns_existing_membership_without_duplicate():
     service.person_repo.get_by_supabase_user_id.return_value = SimpleNamespace(id=uuid4())
     service.employment_repo.get_active_by_person_id.return_value = SimpleNamespace(employment_status=EmploymentStatus.active)
     with patch('app.services.org_member_service._flat_response', return_value={'id': 'existing'}):
-        assert asyncio.run(service.create_member(payload)) == {'id': 'existing'}
+        assert service.create_member(payload) == {'id': 'existing'}
     service.employment_repo.add.assert_not_called()
     service.db.commit.assert_not_called()
 
@@ -79,7 +78,7 @@ def test_rehire_cannot_replace_another_active_membership():
     service.person_repo.get_by_email.return_value = SimpleNamespace(id=uuid4())
     service.employment_repo.get_active_by_person_id.return_value = SimpleNamespace(org_id=uuid4())
     with patch('app.services.org_member_service.BillingAccessService'), pytest.raises(AppError) as error:
-        asyncio.run(service.create_member(payload))
+        service.create_member(payload)
     assert error.value.code == 'ALREADY_REGISTERED'
     service.employment_repo.add.assert_not_called()
 
