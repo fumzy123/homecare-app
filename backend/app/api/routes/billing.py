@@ -1,15 +1,27 @@
 from fastapi import APIRouter, Depends, Request, Query
 from pydantic import BaseModel, Field
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.core.security import require_admin
 from app.services.billing_service import BillingService
-from app.services.org_service import OrgService
+from app.api.deps import (
+    get_billing_adjustment_admin_service,
+    get_billing_adjustment_operator_service,
+    get_billing_onboarding_service,
+    get_billing_operator_service,
+    get_billing_plan_service,
+    get_billing_profile_service,
+    get_billing_review_service,
+    get_billing_service,
+    get_billing_upcoming_service,
+    get_billing_usage_service,
+    get_billing_webhook_service,
+    get_founding_offer_service,
+    get_operator_review_service,
+    get_owner_billing_service,
+    get_owner_billing_usage_service,
+    get_trial_activation_service,
+)
 from uuid import UUID
-from app.core.security import require_billing_operator
 from app.services.trial_activation_service import TrialActivationService
 from app.services.billing_onboarding_service import BillingOnboardingService
-from app.core.security import require_owner
 from typing import Literal
 from app.services.founding_offer_service import FoundingOfferService
 from app.services.billing_usage_service import BillingUsageService
@@ -21,14 +33,6 @@ from app.services.billing_plan_service import BillingPlanService
 from app.services.billing_review_service import BillingReviewService
 
 router = APIRouter(prefix="/billing", tags=["Billing"])
-
-
-def get_billing_review_service(current_user=Depends(require_admin), db: Session = Depends(get_db)):
-    return BillingReviewService(db, current_user, OrgService.get_user_org_id(current_user, db))
-
-
-def get_operator_review_service(current_user=Depends(require_billing_operator), db: Session = Depends(get_db)):
-    return BillingReviewService(db, current_user)
 
 
 class BillingReviewPayload(BaseModel):
@@ -60,10 +64,6 @@ def billing_review_queue(billing_review_service: BillingReviewService = Depends(
 def resolve_billing_review(request_id: UUID, payload: BillingReviewResponsePayload,
     billing_review_service: BillingReviewService = Depends(get_operator_review_service)):
     return billing_review_service.resolve(request_id, payload.response)
-
-
-def get_billing_plan_service(current_user=Depends(require_owner), db: Session = Depends(get_db)):
-    return BillingPlanService(db, current_user, OrgService.get_user_org_id(current_user, db))
 
 
 class PlanIntervalPayload(BaseModel):
@@ -108,10 +108,6 @@ def cancel_pending_billing_plan(billing_plan_service: BillingPlanService = Depen
     return billing_plan_service.cancel_pending()
 
 
-def get_billing_profile_service(current_user=Depends(require_owner), db: Session = Depends(get_db)):
-    return BillingProfileService(db, current_user, OrgService.get_user_org_id(current_user, db))
-
-
 class BillingAddressPayload(BaseModel):
     line1: str = Field(default="", max_length=200)
     line2: str = Field(default="", max_length=200)
@@ -149,10 +145,6 @@ def update_billing_profile(payload: BillingProfilePayload, billing_profile_servi
 @router.delete('/payment-methods/{payment_method_id}')
 def remove_billing_card(payment_method_id: str, billing_profile_service: BillingProfileService = Depends(get_billing_profile_service)):
     return billing_profile_service.card(payment_method_id, remove=True)
-
-
-def get_billing_operator_service(current_user=Depends(require_billing_operator), db: Session = Depends(get_db)):
-    return BillingOperatorService(db, current_user)
 
 
 @router.get('/operator/access')
@@ -193,21 +185,9 @@ def billing_operator_recheck(org_id: UUID, billing_operator_service: BillingOper
     return billing_operator_service.recheck(org_id)
 
 
-def get_billing_upcoming_service(current_user=Depends(require_admin), db: Session = Depends(get_db)):
-    return BillingUpcomingService(db, current_user, OrgService.get_user_org_id(current_user, db))
-
-
 @router.get('/upcoming')
 def upcoming_billing(billing_upcoming_service: BillingUpcomingService = Depends(get_billing_upcoming_service)):
     return billing_upcoming_service.summary()
-
-
-def get_billing_usage_service(current_user=Depends(require_admin), db: Session = Depends(get_db)):
-    return BillingUsageService(db, current_user, OrgService.get_user_org_id(current_user, db))
-
-
-def get_owner_billing_usage_service(current_user=Depends(require_owner), db: Session = Depends(get_db)):
-    return BillingUsageService(db, current_user, OrgService.get_user_org_id(current_user, db))
 
 
 class BillingTimezonePayload(BaseModel):
@@ -237,14 +217,6 @@ def billing_usage_history(before: UUID | None = None, billing_usage_service: Bil
 @router.get("/usage/periods/{period_id}/settlements")
 def billing_usage_settlements(period_id: UUID, billing_usage_service: BillingUsageService = Depends(get_billing_usage_service)):
     return billing_usage_service.settlements(period_id)
-
-
-def get_billing_adjustment_operator_service(current_user=Depends(require_billing_operator), db: Session = Depends(get_db)):
-    return BillingAdjustmentService(db, current_user)
-
-
-def get_billing_adjustment_admin_service(current_user=Depends(require_admin), db: Session = Depends(get_db)):
-    return BillingAdjustmentService(db, current_user, OrgService.get_user_org_id(current_user, db))
 
 
 class BillingAdjustmentProposal(BaseModel):
@@ -279,13 +251,6 @@ def decide_billing_adjustment(org_id: UUID, period_id: UUID, adjustment_id: UUID
     return billing_adjustment_service.decide(org_id, period_id, adjustment_id, payload.decision, payload.reason)
 
 
-def get_founding_offer_service(
-    current_user=Depends(require_billing_operator),
-    db: Session = Depends(get_db),
-) -> FoundingOfferService:
-    return FoundingOfferService(db, current_user)
-
-
 @router.get("/operator/founding-offers")
 def list_founding_offers(founding_offer_service: FoundingOfferService = Depends(get_founding_offer_service)):
     return founding_offer_service.list_offers()
@@ -299,13 +264,6 @@ def reserve_founding_offer(org_id: UUID, founding_offer_service: FoundingOfferSe
 @router.post("/operator/organizations/{org_id}/founding-offer/release")
 def release_founding_offer(org_id: UUID, founding_offer_service: FoundingOfferService = Depends(get_founding_offer_service)):
     return founding_offer_service.release(org_id)
-
-
-def get_billing_onboarding_service(
-    current_user=Depends(require_owner),
-    db: Session = Depends(get_db),
-) -> BillingOnboardingService:
-    return BillingOnboardingService(db, current_user, OrgService.get_user_org_id(current_user, db))
 
 
 class BillingConsentPayload(BaseModel):
@@ -344,40 +302,12 @@ def onboarding_cancel(service: BillingOnboardingService = Depends(get_billing_on
     return service.cancel()
 
 
-def get_trial_activation_service(
-    current_user=Depends(require_billing_operator),
-    db: Session = Depends(get_db),
-) -> TrialActivationService:
-    return TrialActivationService(db, current_user)
-
-
 @router.post("/operator/organizations/{org_id}/trial-activation", status_code=202)
 def request_trial_activation(
     org_id: UUID,
     trial_activation_service: TrialActivationService = Depends(get_trial_activation_service),
 ):
     return trial_activation_service.request_start(org_id)
-
-
-def get_billing_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> BillingService:
-    return BillingService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
-
-
-def get_owner_billing_service(
-    current_user=Depends(require_owner),
-    db: Session = Depends(get_db),
-) -> BillingService:
-    return BillingService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
-
-
-def get_billing_webhook_service(
-    db: Session = Depends(get_db),
-) -> BillingService:
-    # No auth — Stripe signature is verified inside handle_webhook
-    return BillingService(db)
 
 
 @router.post("/subscribe")

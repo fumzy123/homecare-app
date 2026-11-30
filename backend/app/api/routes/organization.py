@@ -1,35 +1,11 @@
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy.orm import Session
 from slowapi.util import get_remote_address
 from app.schemas.organization import RegisterOrganizationSchema, OrganizationUpdateSchema, OrganizationResponseSchema
+from app.api.deps import get_org_admin_service, get_org_owner_service, get_org_user_service
 from app.services.org_service import OrgService
-from app.core.security import require_admin, require_owner, get_current_user
 from app.core.limiter import limiter
-from app.db.session import get_db
 
 router = APIRouter(prefix="/organization", tags=["Organization"])
-
-
-def get_org_user_service(
-    current_user=Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> OrgService:
-    # User is authenticated but not yet an org member — no org_id to resolve
-    return OrgService(db, current_user)
-
-
-def get_org_admin_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> OrgService:
-    return OrgService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
-
-
-def get_org_owner_service(
-    current_user=Depends(require_owner),
-    db: Session = Depends(get_db),
-) -> OrgService:
-    return OrgService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
 
 
 # ─────────────────────────────────────────

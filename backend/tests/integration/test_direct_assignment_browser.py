@@ -21,6 +21,7 @@ from fastapi.encoders import jsonable_encoder
 import pytest
 import uvicorn
 
+from app.api import deps
 from app.api.routes import placements, assignments
 from app.core.exceptions import AppError, app_error_handler
 from app.models.placement import CareSlotAssignment, PlacementInterest
@@ -74,8 +75,8 @@ def test_direct_assignment_browser(scenario, tmp_path, entry, missing_availabili
         with lock:
             yield AssignmentService(s.db, s.service.current_user, s.service.org_id)
 
-    app.dependency_overrides[placements.get_placement_service] = placement_service
-    app.dependency_overrides[assignments.get_assignment_service] = assignment_service
+    app.dependency_overrides[deps.get_placement_service] = placement_service
+    app.dependency_overrides[deps.get_assignment_service] = assignment_service
 
     @app.get("/api/org-members")
     def roster():

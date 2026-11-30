@@ -1,19 +1,9 @@
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.core.security import require_admin
+from app.api.deps import get_credential_service
 from app.services.credential_service import CredentialService
-from app.services.org_service import OrgService
 from app.schemas.worker_profile import ExpiringCredentialResponse
 
 router = APIRouter(prefix="/credentials", tags=["Compliance"])
-
-
-def get_credential_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> CredentialService:
-    return CredentialService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
 
 
 @router.get("/expiring", response_model=list[ExpiringCredentialResponse])

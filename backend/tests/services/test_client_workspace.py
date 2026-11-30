@@ -83,7 +83,8 @@ def test_new_note_requires_a_real_occurrence():
 def test_admin_append_route_requires_auth_and_validates_payload():
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-    from app.api.routes.progress_notes import router, get_progress_note_service
+    from app.api.deps import get_progress_note_service
+    from app.api.routes.progress_notes import router
 
     app = FastAPI()
     app.include_router(router)

@@ -12,6 +12,24 @@ class CredentialRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def search_for_org(self, org_id, worker_id=None, document_type=None):
+        from app.models.employment import Employment
+        from app.models.person import Person
+        from app.core.enums import OrgMemberRole
+        from sqlalchemy import and_
+        join = Credential.person_id == Employment.person_id
+        if document_type is not None:
+            join = and_(join, Credential.document_type == document_type)
+        query = self.db.query(Employment, Person, Credential).join(
+            Person, Person.id == Employment.person_id,
+        ).outerjoin(Credential, join).filter(
+            Employment.org_id == org_id, Employment.deleted_at.is_(None),
+            Employment.role == OrgMemberRole.home_support_worker,
+        )
+        if worker_id:
+            query = query.filter(Employment.id == worker_id)
+        return query.order_by(Person.first_name, Person.last_name, Employment.id, Credential.id).all()
+
     def list_for_member(self, person_id: UUID) -> list[Credential]:
         return (
             self.db.query(Credential)

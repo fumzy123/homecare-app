@@ -1,4 +1,5 @@
 from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
 from app.models.client import Client
 from app.core.enums import ClientStatus
 from app.core.exceptions import AppError
@@ -7,6 +8,19 @@ from app.core.exceptions import AppError
 class ClientRepository:
     def __init__(self, db: Session):
         self.db = db
+
+    def search(self, org_id, name=None, status=None, limit=10, offset=0):
+        query = self.db.query(Client).filter(Client.org_id == org_id, Client.deleted_at.is_(None))
+        if status is not None:
+            query = query.filter(Client.status == status)
+        if name is not None:
+            for word in name.lower().split():
+                query = query.filter(or_(
+                    func.lower(Client.first_name).contains(word, autoescape=True),
+                    func.lower(Client.last_name).contains(word, autoescape=True),
+                ))
+        total = query.count()
+        return query.order_by(func.lower(Client.first_name), func.lower(Client.last_name), Client.id).offset(offset).limit(limit).all(), total
 
     def get_active_client(self, client_id, org_id) -> Client:
         """Fetch a non-deleted client by primary key scoped to an organisation.

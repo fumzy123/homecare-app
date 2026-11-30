@@ -1,9 +1,14 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, BackgroundTasks
 from sqlalchemy.orm import Session
+from app.api.deps import (
+    get_active_employment_or_404,
+    get_worker_account_service,
+    get_worker_profile_service,
+    get_worker_shift_service,
+)
 from app.db.session import get_db
 from app.core.security import get_current_user
-from app.core.exceptions import AppError
 from app.core.enums import ComplianceDocumentType
 from app.schemas.worker_profile import WorkerProfileResponse, WorkerProfileUpdateSchema, WorkerStatsResponse, CredentialResponse, CredentialUpsertSchema
 from app.schemas.notification import NotificationListResponse
@@ -13,35 +18,15 @@ from app.services.notification_service import NotificationService
 from app.services.placement_service import PlacementService
 from app.services.worker_profile_service import WorkerProfileService
 from app.schemas.worker_profile import WorkerAvailabilityUpdateSchema
-from app.repositories.organization_repository import OrganizationRepository
 from app.services.worker_account_service import WorkerAccountService
 from app.schemas.worker_account import WorkerAccountResponse
 
 router = APIRouter(prefix="/me", tags=["Worker — Me"])
 
 
-def get_worker_account_service(
-    current_user=Depends(get_current_user), db: Session = Depends(get_db),
-) -> WorkerAccountService:
-    return WorkerAccountService(db, current_user)
-
-
 @router.get("/account", response_model=WorkerAccountResponse)
 def get_my_account(worker_account_service: WorkerAccountService = Depends(get_worker_account_service)):
     return worker_account_service.get_account()
-
-def get_worker_profile_service(
-    current_user=Depends(get_current_user), db: Session = Depends(get_db),
-) -> WorkerProfileService:
-    return WorkerProfileService(db, current_user)
-
-
-def get_worker_shift_service(
-    current_user=Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> ShiftService:
-    return ShiftService(db, current_user)
-
 
 @router.get("/profile", response_model=WorkerProfileResponse)
 def get_my_profile(worker_profile_service: WorkerProfileService = Depends(get_worker_profile_service)):
@@ -92,9 +77,7 @@ def get_my_notifications(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    employment = OrganizationRepository(db).get_active_employment_for_user(current_user.id)
-    if not employment:
-        raise AppError(status_code=404, code="NOT_FOUND", message="Member record not found")
+    employment = get_active_employment_or_404(db, current_user)
     return NotificationService(db, current_user_id=employment.id).list_for_current_worker()
 
 
@@ -107,9 +90,7 @@ def mark_my_notification_read(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    employment = OrganizationRepository(db).get_active_employment_for_user(current_user.id)
-    if not employment:
-        raise AppError(status_code=404, code="NOT_FOUND", message="Member record not found")
+    employment = get_active_employment_or_404(db, current_user)
     NotificationService(db, current_user_id=employment.id).mark_read(notification_id)
     return {"ok": True}
 
@@ -123,9 +104,7 @@ def get_my_placement(
     current_user=Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    employment = OrganizationRepository(db).get_active_employment_for_user(current_user.id)
-    if not employment:
-        raise AppError(status_code=404, code="NOT_FOUND", message="Member record not found")
+    employment = get_active_employment_or_404(db, current_user)
     return PlacementService(db, current_user, org_id=employment.org_id).get_for_worker(placement_id)
 
 

@@ -367,3 +367,21 @@ class BillingService:
             raise
         except Exception as e:
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
+
+    def get_read_only_summary(self):
+        """Stored billing state only: no Stripe calls, period creation or reconciliation."""
+        from app.repositories.billing_finalization_repository import BillingFinalizationRepository
+        from app.services.query_results import fields
+        org = self.org_repo.get_by_id(self.org_id)
+        if not org:
+            raise AppError(404, 'NOT_FOUND', 'Organization not found')
+        status = self.get_billing_status()
+        access = billing_access(org, datetime.now(timezone.utc))
+        # Use the same explicit trial boundary as the access guard, even for legacy agencies.
+        status.update(trial_ends_at=access.trial_ends_at, is_trial_active=access.is_trial_active)
+        summary = fields(status, 'billing_timezone', 'subscription_status', 'subscription_current_period_end',
+                         'trial_ends_at', 'is_trial_active', 'is_read_only', 'plan_code', 'plan_interval')
+        history = BillingFinalizationRepository(self.db).history(self.org_id, limit=1)
+        summary['last_finalized_usage'] = dict(history[0]._mapping) if history else None
+        summary['usage_basis'] = 'Last finalized period only; not a current-period estimate or live payment confirmation.'
+        return summary

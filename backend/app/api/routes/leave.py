@@ -1,21 +1,12 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
 from typing import List
 from datetime import date
-from app.db.session import get_db
-from app.core.security import require_admin
 from app.schemas.leave_record import LeaveRecordCreateSchema, LeaveRecordResponse
+from app.api.deps import get_leave_service
 from app.services.leave_service import LeaveService
 
 router = APIRouter(prefix="/org-members", tags=["Leave"])
-
-
-def get_leave_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> LeaveService:
-    return LeaveService(db, current_user)
 
 
 @router.get("/{worker_id}/leave", response_model=List[LeaveRecordResponse])

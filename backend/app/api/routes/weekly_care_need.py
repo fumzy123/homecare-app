@@ -1,18 +1,9 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.core.security import require_admin
-from app.services.weekly_care_need_service import WeeklyCareNeedService
 from app.schemas.weekly_care_need import WeeklyCareNeedCreate, WeeklyCareNeedResponse
+from app.api.deps import get_weekly_care_need_service
 
 router = APIRouter(tags=["Weekly care request"])
-
-
-def get_weekly_care_need_service(
-    current_user=Depends(require_admin), db: Session = Depends(get_db)
-):
-    return WeeklyCareNeedService(db, current_user)
 
 
 @router.get(

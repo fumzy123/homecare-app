@@ -3,40 +3,22 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import List
 from datetime import time
+from app.api.deps import (
+    get_active_employment_or_404,
+    get_org_member_admin_service,
+    get_org_org_member_service,
+    get_worker_availability_service,
+)
 from app.db.session import get_db
 from app.schemas.invitation import AcceptInvitationSchema
 from app.schemas.org_member import OrgMemberResponse, OrgMemberUpdateSchema, OrgMemberSelfUpdateSchema
 from app.schemas.worker_availability import AvailabilityEntryResponse, AvailabilityPutSchema
 from app.services.org_member_service import OrgMemberService, _flat_response
 from app.services.worker_availability_service import WorkerAvailabilityService
-from app.services.org_service import OrgService
-from app.repositories.organization_repository import OrganizationRepository
-from app.core.security import require_admin, get_current_user
-from app.core.exceptions import AppError
+from app.core.security import require_admin
 from app.core.enums import OrgMemberRole, WeekDay
 
 router = APIRouter(prefix="/org-members", tags=["Org Members"])
-
-
-def get_org_member_admin_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> OrgMemberService:
-    return OrgMemberService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
-
-
-def get_org_org_member_service(
-    current_user=Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> OrgMemberService:
-    return OrgMemberService(db, current_user)
-
-
-def get_worker_availability_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> WorkerAvailabilityService:
-    return WorkerAvailabilityService(db, current_user)
 
 
 # ─────────────────────────────────────────
@@ -58,9 +40,7 @@ def get_me(
     current_user=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
-    employment = OrganizationRepository(db).get_active_employment_for_user(current_user.id)
-    if not employment:
-        raise AppError(status_code=404, code="NOT_FOUND", message="Member record not found")
+    employment = get_active_employment_or_404(db, current_user)
     return _flat_response(employment)
 
 

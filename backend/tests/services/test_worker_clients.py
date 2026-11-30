@@ -7,7 +7,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.api.routes.worker_clients import get_worker_client_service, router
+from app.api.deps import get_worker_client_service
+from app.api.routes.worker_clients import router
 from app.core.enums import EmploymentStatus, OrgMemberRole, ShiftCompletionStatus
 from app.core.exceptions import AppError
 from app.schemas.worker_client import WorkerClientProfile, WorkerClientSummary

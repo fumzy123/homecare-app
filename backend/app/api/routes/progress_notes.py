@@ -1,20 +1,11 @@
 from uuid import UUID
 from datetime import date
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.core.security import require_admin
+from app.api.deps import get_progress_note_service
 from app.schemas.progress_note import ProgressNoteUpsertSchema, ProgressNoteResponse, NoteEntryCreate
 from app.services.progress_note_service import ProgressNoteService
 
 router = APIRouter(prefix="/shifts", tags=["Progress Notes"])
-
-
-def get_progress_note_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> ProgressNoteService:
-    return ProgressNoteService(db, current_user)
 
 
 @router.post("/{shift_id}/notes/entries", response_model=ProgressNoteResponse)

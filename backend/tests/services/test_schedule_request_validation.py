@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api import deps
 from app.api.routes import (
     clients,
     invitations,
@@ -29,8 +30,8 @@ def schedule():
     service.org_id, service.current_employment_id = uuid4(), uuid4()
     service.shift_repo = Mock()
     service.shift_repo.get_shifts_in_range.return_value = []
-    app.dependency_overrides[shifts.get_shift_service] = lambda: service
-    app.dependency_overrides[worker_shifts.get_worker_shift_service] = lambda: service
+    app.dependency_overrides[deps.get_shift_service] = lambda: service
+    app.dependency_overrides[deps.get_worker_shift_service] = lambda: service
     with TestClient(app) as client:
         yield client, service
 
@@ -107,30 +108,30 @@ def test_schedule_filters_reject_typos_and_preserve_comma_separated_values(sched
 @pytest.mark.parametrize(
     "module,dependency,method,path",
     [
-        (clients, clients.get_client_service, "get", "/clients/invalid"),
+        (clients, deps.get_client_service, "get", "/clients/invalid"),
         (
             org_members,
-            org_members.get_org_member_admin_service,
+            deps.get_org_member_admin_service,
             "get",
             "/org-members/invalid",
         ),
         (
             invitations,
-            invitations.get_invitation_service,
+            deps.get_invitation_service,
             "delete",
             "/invitations/invalid",
         ),
-        (leave, leave.get_leave_service, "get", "/org-members/invalid/leave"),
+        (leave, deps.get_leave_service, "get", "/org-members/invalid/leave"),
         (
             leave,
-            leave.get_leave_service,
+            deps.get_leave_service,
             "delete",
             f"/org-members/{uuid4()}/leave/invalid",
         ),
-        (shifts, shifts.get_shift_service, "get", "/shifts/invalid"),
+        (shifts, deps.get_shift_service, "get", "/shifts/invalid"),
         (
             progress_notes,
-            progress_notes.get_progress_note_service,
+            deps.get_progress_note_service,
             "get",
             "/shifts/invalid/notes?occurrence_date=2024-01-01",
         ),

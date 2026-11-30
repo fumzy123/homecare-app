@@ -18,6 +18,9 @@ class Settings(BaseSettings):
     frontend_url: str = "http://localhost:5173"
     backend_sentry_dsn: str = ""
     app_env: str = "development"
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = "gemma4:e4b"
+    ollama_timeout_seconds: float = Field(default=120, gt=0, le=300)
     geoapify_api_key: str = Field(default="", repr=False)
     address_lookup_daily_limit: int = Field(default=2500, ge=0, le=3000)
     push_delivery_enabled: bool = False

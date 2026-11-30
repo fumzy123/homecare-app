@@ -33,6 +33,11 @@ class LeaveService:
         self.leave_repo.get_worker(worker_id, self.org_id)
         return self.leave_repo.list_by_worker_and_year(worker_id, self.org_id, year)
 
+    def search_records(self, from_date, to_date, worker_id=None):
+        from app.services.shift_service import _validate_schedule_window
+        _validate_schedule_window(from_date, to_date, max_days=31)
+        return self.leave_repo.search_window(self.org_id, from_date, to_date, worker_id)
+
     def create_leave_record(
         self,
         worker_id: UUID,

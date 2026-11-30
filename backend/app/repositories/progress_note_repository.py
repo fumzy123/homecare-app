@@ -12,6 +12,23 @@ class ProgressNoteRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def documented_occurrences(self, org_id, shift_ids):
+        if not shift_ids:
+            return set()
+        # A JSON list's textual empty representation is portable to PostgreSQL/SQLite.
+        from sqlalchemy import String, cast
+        result = set()
+        ids = list(set(shift_ids))
+        for start in range(0, len(ids), 500):
+            rows = self.db.query(ProgressNote.shift_id, ProgressNote.occurrence_date).join(
+                Shift, Shift.id == ProgressNote.shift_id,
+            ).filter(Shift.org_id == org_id, Shift.deleted_at.is_(None),
+                     Shift.id.in_(ids[start:start + 500]),
+                     ProgressNote.entries.is_not(None),
+                     cast(ProgressNote.entries, String).notin_(['[]', 'null'])).all()
+            result.update((row[0], row[1]) for row in rows)
+        return result
+
     def list_for_worker(self, org_id, worker_id, from_date, to_date):
         return self.db.query(ProgressNote).join(Shift, ProgressNote.shift_id == Shift.id).filter(
             Shift.org_id == org_id, Shift.worker_id == worker_id,

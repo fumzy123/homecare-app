@@ -2,18 +2,12 @@ from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
 
-from app.core.security import get_current_user
-from app.db.session import get_db
 from app.schemas.progress_note import ProgressNoteResponse, RecordedNoteOccurrence, WorkerNoteEntryCreate
+from app.api.deps import get_worker_note_service
 from app.services.worker_note_service import WorkerNoteService
 
 router = APIRouter(prefix="/me", tags=["Worker — Progress notes"])
-
-
-def get_worker_note_service(current_user=Depends(get_current_user), db: Session = Depends(get_db)):
-    return WorkerNoteService(db, current_user)
 
 
 @router.get("/notes/recorded", response_model=list[RecordedNoteOccurrence])

@@ -33,6 +33,17 @@ class ClientService:
             return None
         return self._attach_many([client])[0]
 
+    def search_clients(self, name=None, status=None, limit=10, offset=0):
+        """Directory lookup without loading care teams or private contact details."""
+        name = name.strip() if name is not None else None
+        if (name is not None and (not name or len(name) > 200)) or not 1 <= limit <= 100 or offset < 0:
+            raise AppError(422, 'VALIDATION_ERROR', 'Invalid client search')
+        rows, total = self.client_repo.search(self.org_id, name, status, limit, offset)
+        return {'clients': [{'id': c.id, 'first_name': c.first_name, 'last_name': c.last_name,
+                             'status': c.status} for c in rows],
+                'total_count': total, 'returned_count': len(rows), 'offset': offset,
+                'truncated': offset + len(rows) < total}
+
     def _attach_many(self, clients: list[Client]) -> list[Client]:
         workforce = Workforce(self.db, self.org_id)
         today = workforce.now.date()

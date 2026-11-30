@@ -44,6 +44,25 @@ class OrgMemberResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class OrgMemberSearchMatch(BaseModel):
+    """Minimal identity information for choosing a member from search results."""
+
+    # This is the Employment ID used by member profiles and scheduling.
+    id: UUID
+    first_name: str
+    last_name: str
+    employment_status: EmploymentStatus
+
+
+class OrgMemberSearchResponse(BaseModel):
+    members: list[OrgMemberSearchMatch]
+    total_count: int
+    offset: int = 0
+    # This counts the returned matches, not all matches in the database.
+    returned_count: int
+    truncated: bool
+
+
 class OrgMemberUpdateSchema(BaseModel):
     """Admin updating any org member in their org."""
     first_name: Optional[str] = None

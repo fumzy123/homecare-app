@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api import deps
 from app.api.routes import worker_me
 from app.core.exceptions import AppError, app_error_handler
 from app.core.security import get_current_user
@@ -20,7 +21,7 @@ def context(monkeypatch):
     db = MagicMock()
     app.dependency_overrides[get_db] = lambda: db
     constructor = MagicMock()
-    monkeypatch.setattr(worker_me, "WorkerAccountService", constructor)
+    monkeypatch.setattr(deps, "WorkerAccountService", constructor)
     return SimpleNamespace(app=app, client=TestClient(app), db=db, constructor=constructor)
 
 

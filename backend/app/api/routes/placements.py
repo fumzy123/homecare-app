@@ -1,11 +1,7 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.core.security import require_admin, get_current_user
-from app.core.exceptions import AppError
 from app.core.enums import PlacementStatus
-from app.repositories.organization_repository import OrganizationRepository
+from app.api.deps import get_placement_service, get_placement_worker_service
 from app.services.placement_service import PlacementService
 from app.schemas.placement import (
     PlacementCreateSchema,
@@ -19,26 +15,6 @@ from app.schemas.placement import (
 )
 
 router = APIRouter(prefix="/placements", tags=["Placements"])
-
-
-def get_placement_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> PlacementService:
-    employment = OrganizationRepository(db).get_active_employment_for_user(current_user.id)
-    if not employment:
-        raise AppError(status_code=404, code="NOT_FOUND", message="Member record not found")
-    return PlacementService(db, current_user, org_id=employment.org_id)
-
-
-def get_placement_worker_service(
-    current_user=Depends(get_current_user),
-    db: Session = Depends(get_db),
-) -> PlacementService:
-    employment = OrganizationRepository(db).get_active_employment_for_user(current_user.id)
-    if not employment:
-        raise AppError(status_code=404, code="NOT_FOUND", message="Member record not found")
-    return PlacementService(db, current_user, org_id=employment.org_id)
 
 
 # ─────────────────────────────────────────

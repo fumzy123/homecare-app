@@ -1,21 +1,11 @@
 from fastapi import APIRouter, Depends, UploadFile, File
-from sqlalchemy.orm import Session
 from uuid import UUID
-from app.db.session import get_db
-from app.core.security import require_admin
+from app.api.deps import get_credential_service
 from app.services.credential_service import CredentialService
-from app.services.org_service import OrgService
 from app.schemas.worker_profile import CredentialResponse, CredentialCreateSchema, CredentialUpdateSchema, CredentialVerifySchema, CredentialPreviewUrlResponse
 from app.core.enums import ComplianceDocumentType
 
 router = APIRouter(prefix="/org-members/{member_id}/credentials", tags=["Credentials"])
-
-
-def get_credential_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> CredentialService:
-    return CredentialService(db, current_user, org_id=OrgService.get_user_org_id(current_user, db))
 
 
 @router.get("", response_model=list[CredentialResponse])

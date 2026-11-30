@@ -1,20 +1,11 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy.orm import Session
-from app.db.session import get_db
 from app.schemas.invitation import CreateInvitationSchema
+from app.api.deps import get_invitation_service
 from app.services.invitation_service import InvitationService
-from app.core.security import require_admin
 from app.core.limiter import limiter
 
 router = APIRouter(prefix="/invitations", tags=["Invitations"])
-
-
-def get_invitation_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> InvitationService:
-    return InvitationService(db, current_user)
 
 
 # ─────────────────────────────────────────

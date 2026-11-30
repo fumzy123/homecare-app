@@ -4,6 +4,52 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ---
 
+## Ask Care Harbor model connection (updated 2026-11-26)
+
+Phase 2 now registers 20 read-only structured-data tools. See `backend/AI_TOOLS.md`
+for names, service ownership, result rules and remaining validation, and
+`backend/AI_ASSISTANT.md` for provider setup. `search_shifts` replaces the advertised
+`get_scheduled_visits` and supports worker/client/status filters. `search_workers`
+now supports optional names/status, pagination and exact matching counts via
+OrgMemberService → EmploymentRepository.search. New tools cover clients, aggregates,
+assignments, care needs/coverage, availability, leave, credential metadata, care
+requests, notes, activity, attention and stored billing summaries.
+
+Orchestration/prompts remain in `backend/app/services/ai/`; handlers and catalog are
+in `services/ai/tools/`. Schemas live in `schemas/ai/`, contracts in `interfaces/ai/`,
+and Ollama in `infrastructure/ai/`. `app/api/deps.py` assembles authorized services,
+handlers, ToolRegistry and ToolDispatcher. Advertising and execution share the
+registry. VisitQueryService delegates scheduling projection to ShiftService; no
+scheduling rules or SQL are duplicated in handlers. No migration is required.
+
+The assistant remains admin-only and read-only, with one tool execution and at most
+two model turns per request. No conversation persistence or automatic name-to-ID
+then visits chain is added. Those remain Phase 3 and 4; agency-document search stays
+optional Phase 6. Windows are at most 31 inclusive agency-local days; status defaults
+to scheduled (completed for note presence). Aggregates use all matches, not a partial
+page. Completed duration is provisional scheduled care, not clocked worked hours.
+Availability checks one same-day interval; coverage gaps reflect latest care revisions.
+Billing reads stored state/last finalized usage without reconciliation or Stripe calls.
+
+The UI uses SSE and generic agency-record copy; JSON remains supported. Planning is
+private. The `looking_up_visits` event still displays “Looking up agency records”.
+Database reads run sequentially in cancellation-safe worker threads before session
+cleanup. Ollama defaults to `gemma4:e4b`; use OLLAMA_BASE_URL, OLLAMA_MODEL and
+OLLAMA_TIMEOUT_SECONDS. Gemma 4 post-tool answering enables private thinking to avoid
+its reproduced empty-response issue; no thinking is exposed. Chat is a read-only
+billing exception. Hosted proxy buffering remains unverified.
+
+FastAPI runs blocking auth and database-backed endpoints in worker threads. Admin
+scheduling queries accept up to 366 inclusive days for reports; worker queries and
+AI visit tools accept 31. Invalid completion statuses and malformed record IDs
+return validation errors. These limits are separate from the assistant's tool budget.
+
+Catalog tests exercise all tools, validation, isolation and safe projections. Real
+SQLite tests use fictional agencies, prohibit SQL writes, and check pagination,
+105-visit aggregation, overnight hours, care coverage, availability and foreign IDs.
+The expanded catalog's live-model smoke was blocked by an unreachable local Ollama
+endpoint; model-selection and hosted PostgreSQL acceptance remain pending.
+
 ## What This App Is
 
 An enterprise web + mobile application for Home Care Agencies to manage clients/patients and Home Support Workers. It replaces manual processes like Excel sheets and physical files.
@@ -57,7 +103,7 @@ The backend follows a strict three-layer architecture across all 8 service group
 Router → Service → Repository → Database
 ```
 
-- **Router** — HTTP only. Declares a factory function (`get_X_service`) that wires `db` and `current_user` via FastAPI `Depends`, then calls one service method and returns the result.
+- **Router** — HTTP only. Imports service factories from `backend/app/api/deps.py` and injects them with FastAPI `Depends`. Each factory wires the database session, the applicable auth guard and any service-specific inputs. The endpoint calls the service and returns the result.
 - **Service** — Business logic and transaction ownership. Class-based with `__init__(self, db, current_user)` that instantiates the repo and resolves shared context (e.g. `self.org_id`) once. Owns `db.commit()` and `db.rollback()`.
 - **Repository** — Data access only. Takes `db: Session` in `__init__`. Named methods replace all raw `db.query()` calls. Never commits.
 

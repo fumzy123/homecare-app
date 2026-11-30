@@ -4,7 +4,12 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy.orm import Session
 from supabase_auth.types import User as SupabaseUser
 from app.schemas.invitation import AcceptInvitationSchema, INVITE_EXPIRY_SECONDS
-from app.schemas.org_member import OrgMemberUpdateSchema, OrgMemberSelfUpdateSchema
+from app.schemas.org_member import (
+    OrgMemberSearchMatch,
+    OrgMemberSearchResponse,
+    OrgMemberUpdateSchema,
+    OrgMemberSelfUpdateSchema,
+)
 from app.models.person import Person
 from app.models.employment import Employment
 from app.core.enums import OrgMemberRole, EmploymentStatus, EmploymentType
@@ -204,6 +209,63 @@ class OrgMemberService:
             raise
         except Exception as e:
             raise AppError(status_code=400, code="BAD_REQUEST", message=str(e))
+
+    # ─────────────────────────────────────────
+    # 2b. Search members by name within the authorized agency
+    # ─────────────────────────────────────────
+    def search_members(
+        self,
+        name: str | None = None,
+        *,
+        role: OrgMemberRole | None = None,
+        employment_status: EmploymentStatus | None = None,
+        limit: int = 10,
+        offset: int = 0,
+    ) -> OrgMemberSearchResponse:
+        # The admin dependency supplies org_id. Some other uses of this service
+        # have no agency yet, so refuse search in that context before querying.
+        if self.org_id is None:
+            raise AppError(403, "FORBIDDEN", "An authorized agency is required to search members.")
+
+        name = name.strip() if name is not None else None
+        if name is not None and (not name or len(name) > 200):
+            raise AppError(
+                422, "VALIDATION_ERROR",
+                "Search name must contain between 1 and 200 characters.",
+            )
+
+        try:
+            employments, total = self.employment_repo.search(
+                self.org_id, name, role=role, employment_status=employment_status,
+                limit=limit, offset=offset,
+            )
+            # Map only the fields needed to identify a member. The full profile
+            # mapper also includes contact, pay and availability data we do not need.
+            members = [
+                OrgMemberSearchMatch(
+                    id=employment.id,
+                    first_name=employment.person.first_name,
+                    last_name=employment.person.last_name,
+                    employment_status=employment.employment_status,
+                )
+                for employment in employments
+            ]
+            return OrgMemberSearchResponse(
+                members=members,
+                total_count=total,
+                returned_count=len(members),
+                truncated=offset + len(members) < total,
+                offset=offset,
+            )
+        except AppError:
+            # Preserve deliberate application errors, including authorization errors.
+            raise
+        except Exception as exc:
+            # Database failures must not expose SQL or private record details.
+            raise AppError(
+                503, "MEMBER_SEARCH_UNAVAILABLE",
+                "Members could not be searched. Please try again.",
+            ) from exc
 
     # ─────────────────────────────────────────
     # 3. Get a single member

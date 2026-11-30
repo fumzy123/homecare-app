@@ -1,31 +1,15 @@
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
 from typing import List
 from datetime import date
-from app.db.session import get_db
 from app.services.client_service import ClientService
+from app.api.deps import get_client_service, get_progress_note_service
 from app.services.progress_note_service import ProgressNoteService
-from app.core.security import require_admin
 from app.core.enums import ClientStatus
 from app.schemas.client import ClientCreateSchema, ClientUpdateSchema, ClientResponse
 from app.schemas.progress_note import ClientNoteItemResponse
 
 router = APIRouter(prefix="/clients", tags=["Clients"])
-
-
-def get_client_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> ClientService:
-    return ClientService(db, current_user)
-
-
-def get_progress_note_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> ProgressNoteService:
-    return ProgressNoteService(db, current_user)
 
 
 # ─────────────────────────────────────────

@@ -10,6 +10,17 @@ class LeaveRepository:
     def __init__(self, db: Session):
         self.db = db
 
+    def search_window(self, org_id, from_date, to_date, worker_id=None):
+        # Interval overlap also finds leave that began in a previous year.
+        query = self.db.query(LeaveRecord).join(Employment, Employment.id == LeaveRecord.worker_id).filter(
+            LeaveRecord.org_id == org_id, Employment.org_id == org_id,
+            Employment.deleted_at.is_(None), LeaveRecord.start_date <= to_date,
+            LeaveRecord.end_date >= from_date,
+        )
+        if worker_id is not None:
+            query = query.filter(LeaveRecord.worker_id == worker_id)
+        return query.order_by(LeaveRecord.start_date, LeaveRecord.id).all()
+
     def get_worker(self, worker_id: UUID, org_id) -> Employment:
         worker = (
             self.db.query(Employment)

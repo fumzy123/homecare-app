@@ -8,6 +8,7 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 
 from app.core import security
+from app.api import deps
 from app.api.routes import billing, credentials, shifts
 from app.services.billing_service import BillingService
 from app.services.credential_service import CredentialService
@@ -68,7 +69,7 @@ def test_slow_invoice_lookup_allows_another_request(monkeypatch):
         "get_by_id",
         lambda _: SimpleNamespace(stripe_customer_id="fictional-customer"),
     )
-    app.dependency_overrides[billing.get_billing_service] = lambda: service
+    app.dependency_overrides[deps.get_billing_service] = lambda: service
     entered, release = Event(), Event()
 
     def list_invoices(**kwargs):
@@ -89,7 +90,7 @@ def test_webhook_preserves_signed_body():
     app.include_router(billing.router)
     service = Mock()
     service.handle_webhook.return_value = {"received": True}
-    app.dependency_overrides[billing.get_billing_webhook_service] = lambda: service
+    app.dependency_overrides[deps.get_billing_webhook_service] = lambda: service
     body = b'{ "type": "fictional.event" }\n'
     with TestClient(app) as client:
         response = client.post(
@@ -120,7 +121,7 @@ def test_credential_upload_allows_another_request(monkeypatch):
             "verified_by": None,
         },
     )
-    app.dependency_overrides[credentials.get_credential_service] = lambda: service
+    app.dependency_overrides[deps.get_credential_service] = lambda: service
     storage_client = Mock()
     monkeypatch.setattr(
         "app.services.credential_service.get_supabase_client", lambda: storage_client
@@ -152,7 +153,7 @@ def test_slow_schedule_read_allows_another_request():
     service = ShiftService.__new__(ShiftService)
     service.org_id = uuid4()
     service.shift_repo = Mock()
-    app.dependency_overrides[shifts.get_shift_service] = lambda: service
+    app.dependency_overrides[deps.get_shift_service] = lambda: service
     entered, release = Event(), Event()
 
     def get_shifts_in_range(*args, **kwargs):

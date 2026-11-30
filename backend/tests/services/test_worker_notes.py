@@ -8,7 +8,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
-from app.api.routes.worker_notes import get_worker_note_service, router
+from app.api.deps import get_worker_note_service
+from app.api.routes.worker_notes import router
 from app.core.enums import EmploymentStatus, OrgMemberRole, ShiftCompletionStatus
 from app.core.exceptions import AppError
 from app.schemas.progress_note import WorkerNoteEntryCreate

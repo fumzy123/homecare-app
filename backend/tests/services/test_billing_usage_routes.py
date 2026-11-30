@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from app.api import deps
 from app.api.routes import billing
 from app.core import security
 from app.core.enums import OrgMemberRole
@@ -23,11 +24,11 @@ def context(monkeypatch):
     app.dependency_overrides[security.get_current_user] = lambda: user
     app.dependency_overrides[get_db] = lambda: db
     monkeypatch.setattr(security, "_get_active_employment", lambda *_: employment)
-    monkeypatch.setattr(billing.OrgService, "get_user_org_id", lambda *_: org)
+    monkeypatch.setattr(deps.OrgService, "get_user_org_id", lambda *_: org)
     constructor = MagicMock()
     constructor.return_value.set_timezone.return_value = {"billing_timezone": "UTC"}
     constructor.return_value.current.return_value = {"state": "not_started", "usage": None}
-    monkeypatch.setattr(billing, "BillingUsageService", constructor)
+    monkeypatch.setattr(deps, "BillingUsageService", constructor)
     return SimpleNamespace(client=TestClient(app), user=user, org=org, db=db, employment=employment, constructor=constructor)
 
 

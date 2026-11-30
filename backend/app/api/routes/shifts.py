@@ -1,10 +1,8 @@
 from datetime import date
 from uuid import UUID
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.core.security import require_admin
 from app.core.enums import ShiftCompletionStatus
+from app.api.deps import get_overtime_service, get_shift_service
 from app.core.exceptions import AppError
 from app.schemas.shift import (
     ShiftReplacementSchema,
@@ -25,20 +23,8 @@ from app.schemas.shift import (
     OvertimeRejectSchema,
 )
 from app.services.shift_service import ShiftService
-from app.services.overtime_service import OvertimeService
 
 router = APIRouter(prefix="/shifts", tags=["Shifts"])
-
-
-def get_shift_service(
-    current_user=Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> ShiftService:
-    return ShiftService(db, current_user)
-
-
-def get_overtime_service(current_user=Depends(require_admin), db: Session = Depends(get_db)):
-    return OvertimeService(db, current_user)
 
 
 @router.post("/request-overtime-approval")
@@ -202,8 +188,6 @@ def edit_from_date(
     shift_service: ShiftService = Depends(get_shift_service),
 ):
     return shift_service.edit_from_date(shift_id, payload)
-
-
 
 
 @router.post("/{shift_id}/occurrences/{day}/replacement")

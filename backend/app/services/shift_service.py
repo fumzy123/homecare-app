@@ -452,6 +452,7 @@ class ShiftService:
         completion_statuses: list[str] | None = None,
         calendar_window: bool = False,
     ) -> list[ShiftOccurrenceResponse]:
+        """Synchronous query and projection, also used by the assistant's worker thread."""
         _validate_schedule_window(from_date, to_date, max_days=ADMIN_SCHEDULE_MAX_DAYS)
         try:
             shifts = self.shift_repo.get_shifts_in_range(

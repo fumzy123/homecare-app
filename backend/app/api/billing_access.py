@@ -15,6 +15,8 @@ def require_operational_access(request: Request, service: BillingAccessService =
         return
     path = request.scope["route"].path
     if (request.method, path) in {
+        # Chat is read-only; its service dependency still requires an admin.
+        ("POST", "/api/ai/chat"),
         ("POST", "/api/organization"),
         # The accepting user has no membership yet. OrgMemberService checks the
         # persisted invitation's organization before creating any records.

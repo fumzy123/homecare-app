@@ -38,6 +38,28 @@ class CredentialService:
         employment = self._assert_member_in_org(member_id)
         return self.credential_repo.list_for_member(employment.person_id)
 
+    def search_documents(self, today, worker_id=None, document_type=None, status='all', within_days=30):
+        from datetime import timedelta
+        if status == 'missing' and document_type is None:
+            raise AppError(422, 'VALIDATION_ERROR', 'Choose a document type when checking missing documents')
+        results = []
+        for worker, person, credential in self.credential_repo.search_for_org(self.org_id, worker_id, document_type):
+            missing = credential is None or not credential.file_url
+            expiry = credential.expiry_date if credential else None
+            expired = bool(expiry and expiry < today)
+            expiring = bool(expiry and today <= expiry <= today + timedelta(days=within_days))
+            unverified = bool(credential and credential.file_url and not credential.verified_at)
+            if status != 'all' and not {'missing': missing, 'expired': expired, 'expiring': expiring, 'unverified': unverified}[status]:
+                continue
+            if credential is None and document_type is None:
+                continue
+            results.append({'worker_id': worker.id, 'worker_name': f'{person.first_name} {person.last_name}',
+                'document_type': credential.document_type if credential else document_type,
+                'credential_id': credential.id if credential else None, 'expiry_date': expiry,
+                'has_file': not missing, 'verified_at': credential.verified_at if credential else None,
+                'expired': expired, 'expiring': expiring})
+        return results
+
     def create(self, member_id: UUID, payload: CredentialCreateSchema):
         employment = self._assert_member_in_org(member_id)
         try:

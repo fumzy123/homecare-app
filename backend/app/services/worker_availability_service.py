@@ -26,6 +26,13 @@ class WorkerAvailabilityService:
         person_id = self._person_id(member_id)
         return [AvailabilityEntryResponse.model_validate(e) for e in self.repo.list_for_person(person_id)]
 
+    def get_for_worker(self, worker_id: UUID) -> list[AvailabilityEntryResponse]:
+        from app.core.enums import OrgMemberRole
+        worker = self.employment_repo.get_active_by_id_and_org(worker_id, self.org_id)
+        if worker.role != OrgMemberRole.home_support_worker:
+            raise AppError(404, 'NOT_FOUND', 'Worker not found')
+        return [AvailabilityEntryResponse.model_validate(e) for e in self.repo.list_for_person(worker.person_id)]
+
     def replace_for_member(self, member_id: UUID, payload: AvailabilityPutSchema) -> list[AvailabilityEntryResponse]:
         person_id = self._person_id(member_id)
         try:
@@ -47,6 +54,56 @@ class WorkerAvailabilityService:
 
     def available_member_ids(self, day: WeekDay, start: time, end: time) -> list[str]:
         return [str(i) for i in self.repo.available_employment_ids(self.org_id, day, start, end)]
+
+    def find_candidates(self, start_time, end_time, worker_id=None, limit=10, offset=0):
+        from types import SimpleNamespace
+        from app.core.enums import OrgMemberRole, EmploymentStatus
+        from app.domain.availability import availability_covers_care_need
+        from app.domain.scheduling import SchedulingChecker
+        from app.services.shift_service import ShiftService
+        if (start_time.tzinfo or end_time.tzinfo or start_time.date() != end_time.date()
+                or end_time <= start_time or not 1 <= limit <= 100 or offset < 0
+                or (worker_id is not None and offset != 0)):
+            raise AppError(422, 'VALIDATION_ERROR', 'Choose one same-day agency-local interval')
+        if worker_id:
+            worker = self.employment_repo.get_active_by_id_and_org(worker_id, self.org_id)
+            if worker.role != OrgMemberRole.home_support_worker:
+                raise AppError(404, 'NOT_FOUND', 'Worker not found')
+            workers, total = [worker], 1
+        else:
+            workers, total = self.employment_repo.search(
+                self.org_id, role=OrgMemberRole.home_support_worker,
+                employment_status=EmploymentStatus.active, limit=limit, offset=offset,
+            )
+        checker = SchedulingChecker(self.db, self.org_id)
+        scheduling = ShiftService(self.db, self.current_user)
+        slot = SimpleNamespace(day_of_week=list(WeekDay)[start_time.weekday()],
+                               start_time=start_time.time(), end_time=end_time.time())
+        blocks = [(start_time.date(), start_time, end_time)]
+        results = []
+        for worker in workers:
+            availability_ok = availability_covers_care_need(self.repo.list_for_person(worker.person_id), [slot]).covered
+            conflicts = checker.find_conflicts(worker.id, blocks)  # Includes recorded leave.
+            # Calendar-window reads also cover rescheduled and overnight conflicts.
+            visits = scheduling.get_shifts(start_time.date(), end_time.date(), worker_id=worker.id,
+                completion_statuses=['scheduled', 'in_progress', 'completed', 'no_show'], calendar_window=True)
+            overlaps = any(v.start_time < end_time and v.end_time > start_time and not v.replacement_shift_id for v in visits)
+            overtime, cap = checker.find_hours_violations(worker.id, blocks)
+            active = worker.employment_status == EmploymentStatus.active
+            reasons = []
+            if not active:
+                reasons.append('Worker is not active')
+            if not availability_ok:
+                reasons.append('Recorded availability does not cover this interval')
+            if conflicts or overlaps:
+                reasons.append('Conflicting visit or recorded leave')
+            if overtime or cap:
+                reasons.append('Proposed visit would exceed a weekly hours limit')
+            results.append({'worker_id': worker.id, 'first_name': worker.person.first_name,
+                'last_name': worker.person.last_name, 'eligible': not reasons, 'reasons': reasons})
+        return {'candidates': results, 'total_workers': total, 'evaluated_count': len(results),
+                'offset': offset, 'truncated': offset + len(results) < total,
+                'basis': 'One proposed same-day visit. Checks active employment, recorded availability, leave, conflicts and hours. Does not assess clinical suitability, travel time or reserve coverage.'}
 
     def _person_id(self, member_id: UUID) -> UUID:
         employment = self.employment_repo.get_active_by_id_and_org(member_id, self.org_id)
