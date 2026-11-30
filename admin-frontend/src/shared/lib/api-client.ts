@@ -29,6 +29,15 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
+    // Streaming chat still uses JSON error envelopes before response headers.
+    // Consume that body so normal authentication refresh/error handling applies.
+    if (originalRequest?.responseType === 'stream' && error.response?.data?.getReader) {
+      try {
+        error.response.data = await new Response(error.response.data).json()
+      } catch {
+        error.response.data = undefined
+      }
+    }
 
     // If it's a 401 and we haven't retried yet, the short-lived JWT likely expired.
     if (error.response?.status === 401 && !originalRequest._retry) {

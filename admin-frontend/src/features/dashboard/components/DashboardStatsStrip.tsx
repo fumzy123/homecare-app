@@ -39,7 +39,7 @@ export function DashboardStatsStrip({ clients, workers, todayShifts, weekShifts,
   ]
 
   return (
-    <div className="grid grid-cols-4 max-md:grid-cols-2 border border-ink bg-paper overflow-hidden">
+    <div className="dashboard-stats-grid grid grid-cols-4 max-md:grid-cols-2 border border-ink bg-paper overflow-hidden">
       {STATS.map((s) => (
         <StatCard key={s.label} label={s.label} value={s.value} sub={s.sub}
           description={s.description} valueNote={s.valueNote} hoverVariant="mint"

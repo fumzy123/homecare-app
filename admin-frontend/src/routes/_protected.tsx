@@ -128,7 +128,7 @@ function ProtectedLayout() {
 
         {billingStatus?.has_access === false && <BillingAccessBanner owner={user?.role === 'owner'} />}
         {billingError && <div role="alert" className="border-b border-ink px-6 py-3 text-sm">Billing status is temporarily unavailable. You can still view records; changes require an active subscription or trial.</div>}
-        <main className="flex-1 overflow-y-auto">
+        <main className="care-admin-content flex-1 overflow-y-auto">
           <Outlet />
         </main>
       </div>

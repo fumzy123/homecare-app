@@ -1,7 +1,9 @@
 import { createContext, useContext } from "react";
 import type { AttentionItem, AttentionTarget } from "../types";
+import type { TowerView } from "../components/ActionTowerTabs";
 
 export interface AttentionContextValue {
+  onTowerView: (view: TowerView) => void;
   items: AttentionItem[];
   unreadCount: number;
   onTarget: (target: AttentionTarget) => void;

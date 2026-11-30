@@ -62,7 +62,7 @@ function DashboardPage() {
       </section>
 
       {/* ── Main grid ── */}
-      <section className="px-10 max-md:px-4 grid grid-cols-3 max-md:grid-cols-1 gap-6 mb-8">
+      <section className="dashboard-work-grid px-10 max-md:px-4 grid grid-cols-3 max-md:grid-cols-1 gap-6 mb-8">
         <TodayShiftsTimeline
           shifts={todayShifts}
           isLoading={loadingToday}
