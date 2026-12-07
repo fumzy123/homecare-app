@@ -119,6 +119,7 @@ app.add_middleware(
         "https://homecare-app-production-admin-frontend.vercel.app",
         "https://www.careharbor.online",
         "https://careharbor.online",
+        "https://staging.careharbor.online",
         "https://homecare-app-git-staging-fumezs-projects.vercel.app",
     ],
     allow_origin_regex=r"https://homecare(?:-app)?-[a-z0-9-]+-fumezs-projects\.vercel\.app",
